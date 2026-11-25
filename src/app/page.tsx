@@ -597,7 +597,7 @@ function Dashboard() {
       {/* Offline Alert Banner */}
       {isOffline && (
         <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 text-center text-xs text-amber-400 flex items-center justify-center gap-2">
-          <WifiOff className="w-3.5 h-3.5" />
+          <WifiOff className="w-4 h-4 shrink-0" />
           <span>You are currently offline. Showing cached tickers and quotes from local IndexedDB.</span>
         </div>
       )}
@@ -605,7 +605,7 @@ function Dashboard() {
       {/* Standalone login relay: shown in Safari after the home-screen app's Google login completed */}
       {pwaLoginComplete && (
         <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-4 py-2 text-center text-xs text-emerald-400 flex items-center justify-center gap-2">
-          <ShieldCheck className="w-3.5 h-3.5" />
+          <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>{t('auth.pwaHandoffComplete')}</span>
         </div>
       )}
