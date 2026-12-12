@@ -205,6 +205,23 @@ database_id = "4ff69e7d-4a6f-4c5c-ad2e-5bc97f788a66"
 `main` points at `custom-worker.ts` so the scheduled alert scan can run
 in-process (see [Scheduled scan](#scheduled-scan)).
 
+### Cloudflare WAF scanner-noise block
+
+`scripts/cf-waf-scanner-block.mjs` deploys **one WAF custom rule per zone** that blocks background internet-scanner probe paths at the edge (leaked-config files, `.git`/`.aws`, WordPress/PHP doors, dumped `.sql`/`.zip` archives, `/actuator`, cloud credential files…). The rule is a single flat OR-chain over `lower(http.request.uri.path)` — 74 clauses (39 `contains` + 35 `ends_with()`), 3,977 characters — using only the `contains` operator and the `ends_with()` **function form**, because the Free plan does not entitle the `matches` operator and rejects infix `ends_with "…"`.
+
+```bash
+CLOUDFLARE_ZONE_ID=<zone id> CLOUDFLARE_API_TOKEN=<token> npm run waf:noise            # dry-run
+CLOUDFLARE_ZONE_ID=<zone id> CLOUDFLARE_API_TOKEN=<token> npm run waf:noise -- --apply  # write
+```
+
+- **Dry-run by default**: prints the planned API call(s); writes only with `--apply`.
+- **Non-destructive upsert** matched by `ref` then `description`: identical rule → no-op with zero write calls; different → `PATCH` of that one rule; absent → `POST`; missing entrypoint ruleset (404 without a 9109 error code) → ruleset creation. The ruleset is never PUT wholesale and other rules are never touched. At the Free-plan limit of 5 custom rules the script stops and reports instead of overwriting one.
+- **Token validated first** (`GET /user/tokens/verify` must return `status: active`). A 403/9109 on `GET /zones/{id}` is not treated as a wrong zone id — that endpoint needs Zone > Zone > Read, which WAF Edit does not imply; only a 9109 on the WAF entrypoint itself is reported as "wrong zone id, or the token's Zone Resources exclude this zone".
+- **HTTP checks are opt-in** (`CLOUDFLARE_ZONE_DOMAIN_TESTING=<hostname(s)>` or repeatable `--domain`): a ~97-request pre-flight probe per hostname (cache-busting, soft-404 aware, DNS-checked — an unresolvable hostname or an all-probes-failed run is a refusal, never "all clear") and, after `--apply`, acceptance checks (must-block paths → 403; must-keep paths still served against the pre-apply snapshot stored under `.cf-waf/`, gitignored). Without a hostname: zero requests against the zone, `skipped=1`, exit 0. The legacy `CLOUDFLARE_ZONE_DOMAIN` (without `_TESTING`) is deliberately never read. A no-op re-run skips the pre-flight probe and says why.
+- A **PHP/WordPress front door** answering 200 on `/index.php` or `/wp-json/` is a hard stop: nothing is written, not even with `--force`. Other conflicts (a real `.zip`/`.gz`/`.log` download, a real `/wp-json` API…) stop with the exact clauses to trim; `--force` overrides after showing the report.
+- `--verify` runs the acceptance checks without writing.
+- Exit codes: `0` ok/no-op, `1` API or config error, `2` refused (conflict or rule limit), `3` acceptance checks failed.
+
 ### Google OAuth Configuration
 
 In your Google Cloud Console OAuth Client configuration:
@@ -277,6 +294,14 @@ Covers:
 - OAuth login binding: one-time `state` + PKCE `code_challenge` in the authorize redirect, callback rejection on a missing or mismatched state, and the `code_verifier` threaded into the token exchange
 - Standalone (home-screen PWA) Google login relay: signed ticket state with an S256 challenge, a cookie-less callback completion, one-time redemption through the login-status poll, replay rejection, malformed-nonce fallback to the browser flow, and the client-side pending-ticket storage (`tests/pwaLoginRelay.test.ts`)
 - Session invalidation on password change: the salt-derived password marker embedded in each token rotates with every password write, so pre-change tokens stop validating (`tests/sessionRotation.test.ts`)
+
+### Run the WAF deploy-script tests (offline)
+
+```bash
+npm run test:waf
+```
+
+A fake Cloudflare v4 API on 127.0.0.1 (which rejects the infix `ends_with "…"` and the `matches` operator exactly like the real Free-plan endpoint) plus fake zone origins cover: expression shape (74 clauses, 3,977 characters, function-form `ends_with`, no `http.host`), dry-run making zero write calls, apply creating exactly one rule, idempotent re-run, in-place `PATCH` of a stale rule with neighbours untouched, the 5-custom-rule limit refusal, the PHP/WordPress front-door hard stop, soft-404 tolerance, 9109-on-zone-read tolerance (WAF endpoints still usable), opt-in testing hostnames, the ignored legacy `CLOUDFLARE_ZONE_DOMAIN`, unresolvable-hostname refusal, and surfaced API errors. No credentials, no network.
 
 ### Run End-to-End Tests (Playwright)
 ```bash

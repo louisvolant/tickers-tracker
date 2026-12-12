@@ -15,7 +15,9 @@
     "cron:trigger": "tsx scripts/trigger-alert-scan.ts",
     "test:unit": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "test": "npm run test:unit"
+    "test": "npm run test:unit",
+    "waf:noise": "node scripts/cf-waf-scanner-block.mjs",
+    "test:waf": "node --test scripts/cf-waf-scanner-block.test.mjs"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",

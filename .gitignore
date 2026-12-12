@@ -40,3 +40,6 @@ backups/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Cloudflare WAF deploy script: pre-apply acceptance snapshots
+/.cf-waf/
