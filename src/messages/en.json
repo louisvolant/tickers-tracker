@@ -143,6 +143,7 @@
     "tabRegister": "Create Account",
     "googleBtn": "Continue with Google",
     "emailLabel": "Email Address",
+    "emailDivider": "Or use email",
     "passwordLabel": "Password",
     "usernameLabel": "Username",
     "passwordHint": "At least 6 characters",

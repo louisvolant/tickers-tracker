@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { beginStandaloneGoogleLogin, isStandaloneApp } from '@/lib/pwaLogin';
@@ -14,6 +14,16 @@ export function AuthModal() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // A modal must be dismissible with Escape, not only by hitting the tiny X.
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeAuthModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [authModalOpen, closeAuthModal]);
 
   if (!authModalOpen) return null;
 
@@ -52,11 +62,15 @@ export function AuthModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="relative w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl"
+      >
         <button
           onClick={closeAuthModal}
           className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
-          aria-label="Close modal"
+          aria-label={t('auth.closeModal')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -126,23 +140,30 @@ export function AuthModal() {
           {t('auth.googleBtn')}
         </a>
 
-        <div className="relative flex items-center justify-center mb-5">
-          <div className="border-t border-slate-800 w-full"></div>
-          <span className="bg-slate-900 px-3 text-xs font-medium text-slate-500 uppercase tracking-wider">
-            {t('auth.emailLabel')}
+        {/* Left-aligned section heading. The old version used `justify-center`
+            with a `w-full` line as a flex sibling: the line took 100% of the
+            container and the shrinkable span was squeezed below its text width,
+            so the label wrapped. Here the label is `shrink-0 whitespace-nowrap`
+            and only the trailing rule flexes. */}
+        <div className="flex items-center gap-3 mb-5">
+          <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            {t('auth.emailDivider')}
           </span>
+          <span className="h-px flex-1 bg-slate-800" aria-hidden="true" />
         </div>
 
         {/* Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {authModalTab === 'register' && (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.usernameLabel')}</label>
+              <label htmlFor="auth-username" className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.usernameLabel')}</label>
               <div className="relative">
                 <User className="absolute left-3 top-3 w-4 h-4 text-slate-500" />
                 <input
+                  id="auth-username"
                   type="text"
                   required
+                  autoComplete="username"
                   placeholder="johndoe"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -153,12 +174,14 @@ export function AuthModal() {
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.emailLabel')}</label>
+            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.emailLabel')}</label>
             <div className="relative">
               <Mail className="absolute left-3 top-3 w-4 h-4 text-slate-500" />
               <input
+                id="auth-email"
                 type="email"
                 required
+                autoComplete="email"
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -168,12 +191,14 @@ export function AuthModal() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.passwordLabel')}</label>
+            <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1.5">{t('auth.passwordLabel')}</label>
             <div className="relative">
               <Lock className="absolute left-3 top-3 w-4 h-4 text-slate-500" />
               <input
+                id="auth-password"
                 type="password"
                 required
+                autoComplete={authModalTab === 'login' ? 'current-password' : 'new-password'}
                 minLength={6}
                 placeholder="••••••••"
                 value={password}
