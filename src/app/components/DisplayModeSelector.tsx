@@ -3,14 +3,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ListOrdered, ArrowDownAZ, Globe, ArrowUpDown, ChevronDown, Check } from 'lucide-react';
 import { DisplayMode } from '@/lib/displayModes';
+import { MetricMode } from '@/lib/peg';
 import { useI18n } from '@/context/I18nContext';
 
 interface DisplayModeSelectorProps {
   currentMode: DisplayMode;
   onModeChange: (mode: DisplayMode) => void;
+  metricMode: MetricMode;
+  onMetricModeChange: (mode: MetricMode) => void;
 }
 
-export function DisplayModeSelector({ currentMode, onModeChange }: DisplayModeSelectorProps) {
+export function DisplayModeSelector({
+  currentMode,
+  onModeChange,
+  metricMode,
+  onMetricModeChange,
+}: DisplayModeSelectorProps) {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,10 +78,16 @@ export function DisplayModeSelector({ currentMode, onModeChange }: DisplayModeSe
         className="flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer shadow-sm active:scale-[0.98]"
         aria-haspopup="true"
         aria-expanded={isOpen}
+        data-testid="display-mode-selector"
         title={t('display.label')}
       >
         {currentOption.icon}
         <span className="hidden sm:inline">{t(currentOption.labelKey)}</span>
+        {metricMode === 'peg' && (
+          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-[9px] font-black text-cyan-300">
+            PEG
+          </span>
+        )}
         <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
@@ -116,6 +130,42 @@ export function DisplayModeSelector({ currentMode, onModeChange }: DisplayModeSe
                 </button>
               );
             })}
+          </div>
+
+          {/* Valuation metric: P/E pair or PEG alone. Kept in the same dropdown
+              so switching back and forth is a single click away. */}
+          <div className="border-t border-slate-800/80 mt-2 pt-2">
+            <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {t('display.metricLabel')}
+            </div>
+            <div
+              role="group"
+              aria-label={t('display.metricLabel')}
+              data-testid="metric-mode-switch"
+              className="flex gap-1 p-1 rounded-xl bg-slate-950/70 border border-slate-800"
+            >
+              {(['pe', 'peg'] as MetricMode[]).map((mode) => {
+                const selected = metricMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onMetricModeChange(mode)}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      selected
+                        ? 'bg-cyan-500/15 border border-cyan-400/40 text-cyan-200'
+                        : 'border border-transparent text-slate-400 hover:text-white hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {mode === 'pe' ? t('display.metricPe') : t('display.metricPeg')}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="px-1 pt-1.5 text-[10px] text-slate-500 leading-tight">
+              {t(metricMode === 'peg' ? 'display.metricPegDesc' : 'display.metricPeDesc')}
+            </p>
           </div>
         </div>
       )}

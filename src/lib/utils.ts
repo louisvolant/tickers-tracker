@@ -253,3 +253,49 @@ export function getCurrentPeCardClass(pe: number | null | undefined): string {
   }
   return 'bg-rose-950/30 border-rose-800/50 text-rose-400';
 }
+
+/**
+ * Return color classes for a PEG badge.
+ *
+ * PEG has a different scale from P/E: below 1 is cheap, 1 is fair value and
+ * above 2 is conventionally expensive. The amber step at 1.5 softens the
+ * transition from "reasonable" blue to "expensive" orange.
+ */
+export function getPegBadgeClass(peg: number | null | undefined): string {
+  if (peg === null || peg === undefined || isNaN(peg) || peg <= 0) {
+    return 'text-slate-400 bg-slate-800/60 border-slate-700/60';
+  }
+  if (peg < 1) {
+    return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25 font-bold';
+  }
+  if (peg < 1.5) {
+    return 'text-blue-400 bg-blue-500/10 border-blue-500/25';
+  }
+  if (peg < 2) {
+    return 'text-amber-300 bg-amber-500/15 border-amber-500/30';
+  }
+  if (peg < 3) {
+    return 'text-orange-400 bg-orange-500/20 border-orange-500/40 font-bold';
+  }
+  return 'text-rose-400 bg-rose-500/25 border-rose-500/50 font-black shadow-sm shadow-rose-950/50';
+}
+
+/** Card-level version of getPegBadgeClass(), for the ticker details page. */
+export function getPegCardClass(peg: number | null | undefined): string {
+  if (peg === null || peg === undefined || isNaN(peg) || peg <= 0) {
+    return 'bg-slate-950/60 border-slate-800/80 text-slate-400';
+  }
+  if (peg < 1) {
+    return 'bg-emerald-950/20 border-emerald-800/30 text-emerald-400';
+  }
+  if (peg < 1.5) {
+    return 'bg-blue-950/20 border-blue-800/30 text-blue-400';
+  }
+  if (peg < 2) {
+    return 'bg-amber-950/20 border-amber-800/35 text-amber-300';
+  }
+  if (peg < 3) {
+    return 'bg-orange-950/25 border-orange-800/40 text-orange-400';
+  }
+  return 'bg-rose-950/30 border-rose-800/50 text-rose-400';
+}

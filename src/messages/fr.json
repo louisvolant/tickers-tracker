@@ -37,6 +37,8 @@
     "colDiff": "% Diff",
     "colCurrentPE": "Current P/E",
     "colForwardPE": "Forward P/E",
+    "colPeg": "PEG",
+    "pegHint": "PEG = Forward P/E ÷ croissance EPS attendue FY+1. Moins de 1 = bon marché, plus de 2 = cher.",
     "colActions": "Actions",
     "baseline": "Réf. perso",
     "today": "aujourd'hui",
@@ -125,6 +127,8 @@
     "analystsCount": "{count} analystes",
     "impliedPeCol": "Forward P/E",
     "growthCol": "Croissance attendue",
+    "peg": "PEG",
+    "pegDesc": "Forward P/E ÷ croissance EPS FY+1. < 1 bon marché, > 2 cher.",
     "revisionsCol": "Révisions 30j",
     "whoAreAnalysts": "D'où proviennent ces prévisions et qui établit le consensus ?",
     "whoAreAnalystsDesc": "Les estimations sont établies par les analystes financiers sell-side des grandes banques d'investissement et sociétés de bourse (ex: BNP Paribas Exane, Kepler Cheuvreux, Goldman Sachs, Morgan Stanley, JPMorgan, Société Générale). Leurs modèles financiers détaillés sont centralisés et moyennés par des agrégateurs mondiaux (LSEG/Refinitiv, FactSet, S&P Global) pour former le consensus officiel diffusé via Yahoo Finance.",
@@ -198,7 +202,12 @@
     "alphabeticalDesc": "Trié par symbole A → Z",
     "byExchange": "Par place de cotation",
     "byExchangeDesc": "Groupé par marché (NASDAQ, NYSE, PARIS...)",
-    "exchangeCount": "{count} tickers"
+    "exchangeCount": "{count} tickers",
+    "metricLabel": "Métrique de valorisation",
+    "metricPe": "P/E",
+    "metricPeg": "PEG",
+    "metricPeDesc": "Affiche le P/E actuel et le Forward P/E.",
+    "metricPegDesc": "Affiche uniquement le PEG (Forward P/E ÷ croissance EPS FY+1). Pas de PEG si la croissance est négative."
   },
   "features": {
     "yahooTitle": "Moteur Yahoo Finance",

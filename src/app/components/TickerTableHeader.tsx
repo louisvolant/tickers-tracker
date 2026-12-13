@@ -4,12 +4,14 @@ import React from 'react';
 import { ArrowUpDown, ArrowDown, ArrowUp } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import { SortColumn, SortDirection } from '@/lib/tickerSorting';
+import { MetricMode } from '@/lib/peg';
 
 interface TickerTableHeaderProps {
   sortColumn: SortColumn | null;
   sortDirection: SortDirection | null;
   onSort: (col: SortColumn) => void;
   compact?: boolean;
+  metricMode?: MetricMode;
 }
 
 interface SortableHeaderCellProps {
@@ -78,6 +80,7 @@ export function TickerTableHeader({
   sortDirection,
   onSort,
   compact = false,
+  metricMode = 'pe',
 }: TickerTableHeaderProps) {
   const { t } = useI18n();
   const iconPadding = compact ? 'py-2.5 px-3' : 'py-3 px-3';
@@ -125,24 +128,38 @@ export function TickerTableHeader({
           onSort={onSort}
           compact={compact}
         />
-        <SortableHeaderCell
-          column="currentPE"
-          label={t('watchlist.colCurrentPE')}
-          align="center"
-          sortColumn={sortColumn}
-          sortDirection={sortDirection}
-          onSort={onSort}
-          compact={compact}
-        />
-        <SortableHeaderCell
-          column="forwardPE"
-          label={t('watchlist.colForwardPE')}
-          align="center"
-          sortColumn={sortColumn}
-          sortDirection={sortDirection}
-          onSort={onSort}
-          compact={compact}
-        />
+        {metricMode === 'peg' ? (
+          <SortableHeaderCell
+            column="peg"
+            label={t('watchlist.colPeg')}
+            align="center"
+            sortColumn={sortColumn}
+            sortDirection={sortDirection}
+            onSort={onSort}
+            compact={compact}
+          />
+        ) : (
+          <>
+            <SortableHeaderCell
+              column="currentPE"
+              label={t('watchlist.colCurrentPE')}
+              align="center"
+              sortColumn={sortColumn}
+              sortDirection={sortDirection}
+              onSort={onSort}
+              compact={compact}
+            />
+            <SortableHeaderCell
+              column="forwardPE"
+              label={t('watchlist.colForwardPE')}
+              align="center"
+              sortColumn={sortColumn}
+              sortDirection={sortDirection}
+              onSort={onSort}
+              compact={compact}
+            />
+          </>
+        )}
         <th className={`${actionPadding} text-right text-slate-400`}>
           {t('watchlist.colActions')}
         </th>

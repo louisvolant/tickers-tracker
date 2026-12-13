@@ -10,6 +10,7 @@ import {
   toEpochMs,
 } from './extendedSession';
 import { TickerQuote, TickerSearchResult, ChartPoint, TickerDetails, ForwardConsensusData, EarningsEstimatePeriod } from './types';
+import { computePeg, pickForwardGrowthPercent, PEG_CACHE_PREFIX, PEG_CACHE_TTL_SEC } from './peg';
 
 /**
  * The library only default-exports the client class, not a named instance
@@ -735,4 +736,85 @@ export async function getTickerDetails(
     console.error(`Details fetch error for ${cleanSymbol}:`, err);
     return null;
   }
+}
+
+/**
+ * PEG ratios for a set of symbols, used by the watchlist's PEG display mode.
+ *
+ * Growth estimates are only available through `quoteSummary`, which is a
+ * per-symbol endpoint. Doing that on every watchlist refresh would be expensive
+ * and would risk Yahoo's rate limits, so results are cached for 12 hours and
+ * this entry point is only called when the user actually switches to PEG mode.
+ */
+interface PegCacheEntry {
+  value: number | null;
+  fetchedAt: number;
+}
+
+/** Keep Yahoo calls bounded: quoteSummary cannot be batched like `quote()`. */
+const PEG_FETCH_CONCURRENCY = 5;
+
+async function fetchPegForSymbol(
+  yf: YahooFinanceClient,
+  symbol: string
+): Promise<number | null> {
+  const cacheKey = `${PEG_CACHE_PREFIX}${symbol}`;
+  const cached = await kvGet<PegCacheEntry>(cacheKey);
+  // `null` is a legitimate cached value ("no usable growth"), so cache an
+  // object instead of using the value itself to distinguish a cache hit.
+  if (cached && typeof cached === 'object' && typeof cached.fetchedAt === 'number') {
+    return cached.value;
+  }
+
+  const summary = await yf.quoteSummary(symbol, {
+    modules: ['defaultKeyStatistics', 'earningsTrend'],
+  });
+  const stats = summary?.defaultKeyStatistics;
+
+  const trends = summary?.earningsTrend?.trend || [];
+  const growthPercent = pickForwardGrowthPercent(
+    trends.map((trend: any) => ({
+      period: trend?.period ?? null,
+      growth: trend?.earningsEstimate?.growth ?? null,
+    }))
+  );
+  // Yahoo's pegRatio uses a different (usually 5-year) growth horizon. It is
+  // only a fallback for symbols with no consensus growth; computePeg() refuses
+  // to use it when growth is explicitly non-positive.
+
+  // The ticker page already stores a freshly normalized forward P/E; reuse it
+  // rather than normalizing the summary one a second time.
+  const quote = await kvGet<TickerQuote>(`quote:${symbol}`);
+  const forwardPE =
+    (typeof stats?.forwardPE === 'number' ? stats.forwardPE : null) ?? quote?.forwardPE ?? null;
+
+  const peg = computePeg(forwardPE, growthPercent, stats?.pegRatio ?? null);
+  await kvPut(cacheKey, { value: peg, fetchedAt: Date.now() } satisfies PegCacheEntry, {
+    expirationTtl: PEG_CACHE_TTL_SEC,
+  });
+  return peg;
+}
+
+export async function getPegRatios(symbols: string[]): Promise<Record<string, number | null>> {
+  const unique = Array.from(new Set(symbols.map((s) => s.trim().toUpperCase()))).filter(Boolean);
+  if (unique.length === 0) return {};
+
+  const yf = createYahooFinanceClient();
+  const results: Record<string, number | null> = {};
+
+  for (let i = 0; i < unique.length; i += PEG_FETCH_CONCURRENCY) {
+    const chunk = unique.slice(i, i + PEG_FETCH_CONCURRENCY);
+    await Promise.allSettled(
+      chunk.map(async (symbol) => {
+        try {
+          results[symbol] = await fetchPegForSymbol(yf, symbol);
+        } catch (err: any) {
+          console.warn(`PEG fetch warning for ${symbol}:`, err?.message || err);
+          results[symbol] = null;
+        }
+      })
+    );
+  }
+
+  return results;
 }

@@ -47,4 +47,50 @@ test.describe('Display Modes Selector', () => {
     await customOption.click();
     await page.waitForTimeout(400);
   });
+
+  test('switches between the P/E pair and PEG only', async ({ page }) => {
+    // Stub the PEG endpoint: growth estimates come from Yahoo and are not what
+    // this UI test is about. The same values are served for every symbol.
+    await page.route('**/api/tickers/peg?*', async (route) => {
+      const url = new URL(route.request().url());
+      const symbols = (url.searchParams.get('symbols') || '').split(',').filter(Boolean);
+      const pegs = Object.fromEntries(symbols.map((symbol, index) => [symbol, index === 0 ? 0.8 : 2.4]));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ pegs }),
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.locator('tbody tr[data-symbol]').first()).toBeVisible({ timeout: 10000 });
+
+    // Default: two valuation columns, no PEG column.
+    await expect(page.locator('[data-testid="th-sort-currentPE"]')).toBeVisible();
+    await expect(page.locator('[data-testid="th-sort-forwardPE"]')).toBeVisible();
+    await expect(page.locator('[data-testid="th-sort-peg"]')).toHaveCount(0);
+
+    const displayBtn = page.getByTestId('display-mode-selector');
+    await displayBtn.click();
+
+    // Keep the dropdown open so users can flip back immediately.
+    const metricSwitch = page.getByTestId('metric-mode-switch');
+    await metricSwitch.getByRole('button', { name: 'PEG', exact: true }).click();
+    await expect(metricSwitch).toBeVisible();
+
+    await expect(page.locator('[data-testid="th-sort-peg"]')).toBeVisible();
+    await expect(page.locator('[data-testid="th-sort-currentPE"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="th-sort-forwardPE"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="peg-"]').first()).toBeVisible();
+
+    // The badge on the trigger button shows the active mode while closed.
+    await displayBtn.click();
+    await expect(metricSwitch).toHaveCount(0);
+    await displayBtn.click();
+    await expect(displayBtn.getByText('PEG', { exact: true })).toBeVisible();
+
+    await metricSwitch.getByRole('button', { name: /^(P\/E|PER|P\/L|KGV)$/ }).click();
+    await expect(page.locator('[data-testid="th-sort-currentPE"]')).toBeVisible();
+    await expect(page.locator('[data-testid="th-sort-peg"]')).toHaveCount(0);
+  });
 });

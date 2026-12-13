@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { UserTicker, TickerDetails } from '@/lib/types';
+import { computePeg, formatPeg, pickForwardGrowthFromPercent } from '@/lib/peg';
 import {
   formatCurrency,
   formatPercent,
@@ -27,6 +28,7 @@ import {
   getForwardPeBadgeClass,
   getForwardPeCardClass,
   getCurrentPeCardClass,
+  getPegCardClass,
   fetchJsonWithRetry,
   MOVED_TICKER_STORAGE_KEY,
 } from '@/lib/utils';
@@ -219,6 +221,14 @@ export function TickerDetailsPage({ symbol }: { symbol: string }) {
   };
 
   const quote = details?.quote || entry?.quote;
+
+  // PEG uses the forward consensus already fetched for this page, so the
+  // details view needs no extra Yahoo request.
+  // forwardConsensus stores growth as a percentage; the raw-yahoo helper would
+  // multiply it by 100 again and produce a 100x-too-small PEG.
+  const pegGrowthPercent = pickForwardGrowthFromPercent(details?.forwardConsensus?.estimates);
+  const peg = computePeg(quote?.forwardPE, pegGrowthPercent);
+
   const currentPrice = quote?.price ?? 0;
   const tracking = resolveTracking(
     entry ?? { trackingValue: null, trackingCurrency: null },
@@ -416,6 +426,19 @@ export function TickerDetailsPage({ symbol }: { symbol: string }) {
                 <span className="text-[11px] font-medium block mb-1 opacity-90">{t('details.forwardPe')}</span>
                 <div className="text-lg sm:text-xl font-black">{formatMultiple(quote.forwardPE)}</div>
                 <span className="text-[10px] block mt-0.5 opacity-80">{t('details.forwardPeDesc')}</span>
+              </div>
+            ) : null}
+
+            {/* PEG = forward P/E ÷ FY+1 EPS growth. Hidden when growth is missing
+                or negative, since a negative PEG would look like a bargain. */}
+            {peg ? (
+              <div
+                title={t('watchlist.pegHint')}
+                className={`p-3 rounded-xl border transition ${getPegCardClass(peg)}`}
+              >
+                <span className="text-[11px] font-medium block mb-1 opacity-90">{t('details.peg')}</span>
+                <div className="text-lg sm:text-xl font-black">{formatPeg(peg)}</div>
+                <span className="text-[10px] block mt-0.5 opacity-80">{t('details.pegDesc')}</span>
               </div>
             ) : null}
           </div>

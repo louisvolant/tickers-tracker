@@ -37,6 +37,8 @@
     "colDiff": "% Diff",
     "colCurrentPE": "Current P/E",
     "colForwardPE": "Forward P/E",
+    "colPeg": "PEG",
+    "pegHint": "PEG = Forward P/E ÷ expected FY+1 EPS growth. Below 1 is cheap, above 2 is expensive.",
     "colActions": "Actions",
     "baseline": "Personal target",
     "today": "today",
@@ -125,6 +127,8 @@
     "analystsCount": "{count} analysts",
     "impliedPeCol": "Forward P/E",
     "growthCol": "Exp. Growth",
+    "peg": "PEG",
+    "pegDesc": "Forward P/E ÷ next-year EPS growth. < 1 cheap, > 2 expensive.",
     "revisionsCol": "30d Revisions",
     "whoAreAnalysts": "Where do these projections come from and who builds the consensus?",
     "whoAreAnalystsDesc": "Estimations are authored by professional sell-side financial analysts at major investment banks and brokerage firms (e.g. Goldman Sachs, JPMorgan, Morgan Stanley, BNP Paribas Exane, Kepler Cheuvreux, Société Générale). Their proprietary DCF and operational models forecast future sales, margins, and net earnings per share. Global financial data aggregators (LSEG / Refinitiv, FactSet, S&P Global) collect, normalize, and average these research models into the consensus mean displayed on Yahoo Finance.",
@@ -198,7 +202,12 @@
     "alphabeticalDesc": "Sorted by ticker symbol",
     "byExchange": "By Trading Market",
     "byExchangeDesc": "Grouped by market (NASDAQ, NYSE, Paris...)",
-    "exchangeCount": "{count} tickers"
+    "exchangeCount": "{count} tickers",
+    "metricLabel": "Valuation metric",
+    "metricPe": "P/E",
+    "metricPeg": "PEG",
+    "metricPeDesc": "Show trailing P/E and Forward P/E.",
+    "metricPegDesc": "Show PEG only (Forward P/E ÷ FY+1 EPS growth). Negative growth shows no PEG."
   },
   "features": {
     "yahooTitle": "Yahoo Finance Engine",

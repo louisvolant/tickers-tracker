@@ -37,6 +37,8 @@
     "colDiff": "% Dif",
     "colCurrentPE": "PER Actual",
     "colForwardPE": "Forward PER",
+    "colPeg": "PEG",
+    "pegHint": "PEG = Forward PER ÷ crecimiento esperado del BPA FY+1. Menos de 1 barato, más de 2 caro.",
     "colActions": "Acciones",
     "baseline": "Ref. personal",
     "today": "hoy",
@@ -125,6 +127,8 @@
     "analystsCount": "{count} analistas",
     "impliedPeCol": "Forward PER",
     "growthCol": "Crecimiento est.",
+    "peg": "PEG",
+    "pegDesc": "Forward PER ÷ crecimiento del BPA FY+1. < 1 barato, > 2 caro.",
     "revisionsCol": "Revisiones 30d",
     "whoAreAnalysts": "¿De dónde provienen estas previsiones y quién crea el consenso?",
     "whoAreAnalystsDesc": "Las estimaciones son formuladas por analistas financieros sell-side de bancos de inversión (Goldman Sachs, Morgan Stanley, JPMorgan, BNP Paribas, Kepler Cheuvreux, etc.). Agregadores mundiales (LSEG/Refinitiv, FactSet, S&P Global) promedian estos modelos para formar el consenso oficial transmitido a Yahoo Finance.",
@@ -198,7 +202,12 @@
     "alphabeticalDesc": "Ordenado por símbolo A → Z",
     "byExchange": "Por mercado de cotización",
     "byExchangeDesc": "Agrupado por bolsa (NASDAQ, NYSE, París...)",
-    "exchangeCount": "{count} tickers"
+    "exchangeCount": "{count} tickers",
+    "metricLabel": "Métrica de valoración",
+    "metricPe": "PER",
+    "metricPeg": "PEG",
+    "metricPeDesc": "Muestra el PER actual y el Forward PER.",
+    "metricPegDesc": "Muestra solo el PEG (Forward PER ÷ crecimiento del BPA FY+1). Sin PEG si el crecimiento es negativo."
   },
   "features": {
     "yahooTitle": "Motor Yahoo Finance",

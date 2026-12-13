@@ -6,6 +6,8 @@ import {
   getForwardPeCardClass,
   getCurrentPeBadgeClass,
   getCurrentPeCardClass,
+  getPegBadgeClass,
+  getPegCardClass,
 } from '../src/lib/utils';
 
 describe('Color Tiers & Indicators', () => {
@@ -113,6 +115,39 @@ describe('Color Tiers & Indicators', () => {
       assert.ok(badge.includes('rose') || badge.includes('red'));
 
       const card = getCurrentPeCardClass(100);
+      assert.ok(card.includes('rose') || card.includes('red'));
+    });
+  });
+
+  describe('PEG Color Tiers', () => {
+    test('should return neutral slate for missing or non-positive PEG', () => {
+      assert.ok(getPegBadgeClass(null).includes('slate'));
+      assert.ok(getPegBadgeClass(undefined).includes('slate'));
+      assert.ok(getPegBadgeClass(0).includes('slate'));
+      assert.ok(getPegBadgeClass(-1).includes('slate'));
+      assert.ok(getPegCardClass(null).includes('slate'));
+    });
+
+    test('should return emerald for PEG below 1 (cheap)', () => {
+      assert.ok(getPegBadgeClass(0.5).includes('emerald'));
+      assert.ok(getPegBadgeClass(0.99).includes('emerald'));
+      assert.ok(getPegCardClass(0.8).includes('emerald'));
+    });
+
+    test('should return blue between 1 and 1.5 (fair value)', () => {
+      assert.ok(getPegBadgeClass(1).includes('blue'));
+      assert.ok(getPegBadgeClass(1.49).includes('blue'));
+      assert.ok(getPegCardClass(1.2).includes('blue'));
+    });
+
+    test('should transition amber then orange then rose above 1.5', () => {
+      assert.ok(getPegBadgeClass(1.5).includes('amber'));
+      assert.ok(getPegBadgeClass(1.99).includes('amber'));
+      assert.ok(getPegBadgeClass(2).includes('orange'));
+      assert.ok(getPegBadgeClass(2.99).includes('orange'));
+      const badge = getPegBadgeClass(3);
+      assert.ok(badge.includes('rose') || badge.includes('red'));
+      const card = getPegCardClass(4);
       assert.ok(card.includes('rose') || card.includes('red'));
     });
   });

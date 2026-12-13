@@ -37,6 +37,8 @@
     "colDiff": "% Dif",
     "colCurrentPE": "P/L Atual",
     "colForwardPE": "Forward P/L",
+    "colPeg": "PEG",
+    "pegHint": "PEG = Forward P/L ÷ crescimento esperado do LPA FY+1. Abaixo de 1 barato, acima de 2 caro.",
     "colActions": "Ações",
     "baseline": "Ref. pessoal",
     "today": "hoje",
@@ -125,6 +127,8 @@
     "analystsCount": "{count} analistas",
     "impliedPeCol": "Forward P/L",
     "growthCol": "Crescimento esp.",
+    "peg": "PEG",
+    "pegDesc": "Forward P/L ÷ crescimento do LPA FY+1. < 1 barato, > 2 caro.",
     "revisionsCol": "Revisões 30d",
     "whoAreAnalysts": "De onde vêm estas previsões e quem cria o consenso?",
     "whoAreAnalystsDesc": "As estimativas são formuladas por analistas sell-side de bancos de investimento (Goldman Sachs, Morgan Stanley, JPMorgan, BNP Paribas, Kepler Cheuvreux, etc.). Provedores globais de dados financeiros (LSEG/Refinitiv, FactSet, S&P Global) agregam estes modelos no consenso oficial transmitido ao Yahoo Finance.",
@@ -198,7 +202,12 @@
     "alphabeticalDesc": "Ordenado por símbolo A → Z",
     "byExchange": "Por mercado de cotação",
     "byExchangeDesc": "Agrupado por bolsa (NASDAQ, NYSE, Paris...)",
-    "exchangeCount": "{count} tickers"
+    "exchangeCount": "{count} tickers",
+    "metricLabel": "Métrica de avaliação",
+    "metricPe": "P/L",
+    "metricPeg": "PEG",
+    "metricPeDesc": "Mostra o P/L atual e o Forward P/L.",
+    "metricPegDesc": "Mostra apenas o PEG (Forward P/L ÷ crescimento do LPA FY+1). Sem PEG se o crescimento for negativo."
   },
   "features": {
     "yahooTitle": "Motor Yahoo Finance",

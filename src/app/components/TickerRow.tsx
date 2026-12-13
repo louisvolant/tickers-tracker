@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ArrowUp, ArrowDown, ChevronUp, ChevronDown, BarChart2, Edit2, Trash2 } from 'lucide-react';
 import { UserTicker } from '@/lib/types';
-import { formatCurrency, formatPercent, formatMultiple, getForwardPeBadgeClass, getCurrentPeBadgeClass, flashMovedElement } from '@/lib/utils';
+import { formatCurrency, formatPercent, formatMultiple, getForwardPeBadgeClass, getCurrentPeBadgeClass, getPegBadgeClass, flashMovedElement } from '@/lib/utils';
+import { formatPeg, MetricMode } from '@/lib/peg';
 import { resolveTracking } from '@/lib/tracking';
 import { useI18n } from '@/context/I18nContext';
 import { useCurrencyRates } from '@/context/CurrencyContext';
@@ -20,6 +21,10 @@ interface TickerRowProps {
   onDelete: (ticker: UserTicker) => void;
   /** Changes whenever this row has just been moved, to replay the highlight. */
   flashKey?: number;
+  metricMode?: MetricMode;
+  /** PEG ratio for this symbol; null when Yahoo has no usable growth data. */
+  peg?: number | null;
+  pegLoading?: boolean;
 }
 
 export function TickerRow({
@@ -32,6 +37,9 @@ export function TickerRow({
   onEdit,
   onDelete,
   flashKey,
+  metricMode = 'pe',
+  peg = null,
+  pegLoading = false,
 }: TickerRowProps) {
   const { t } = useI18n();
   const { rates } = useCurrencyRates();
@@ -165,32 +173,59 @@ export function TickerRow({
         )}
       </td>
 
-      {/* Current P/E (Trailing) — only shown when available */}
-      <td className="py-1.5 px-3 text-center">
-        {quote?.trailingPE ? (
-          <span className={`inline-block px-2 py-0.5 rounded-lg text-xs font-bold border font-mono transition ${getCurrentPeBadgeClass(quote.trailingPE)}`}>
-            {formatMultiple(quote.trailingPE)}
-          </span>
-        ) : (
-          <span className="text-xs text-slate-500 font-mono">—</span>
-        )}
-      </td>
+      {metricMode === 'peg' ? (
+        /* PEG alone: P/E and Forward P/E are intentionally hidden in this mode. */
+        <td className="py-1.5 px-3 text-center">
+          {peg ? (
+            <span
+              data-testid={`peg-${ticker.symbol}`}
+              title={t('watchlist.pegHint')}
+              className={`inline-block px-2 py-0.5 rounded-lg text-xs font-bold border font-mono transition ${getPegBadgeClass(
+                peg
+              )}`}
+            >
+              {formatPeg(peg)}
+            </span>
+          ) : (
+            <span
+              data-testid={`peg-${ticker.symbol}`}
+              title={t('watchlist.pegHint')}
+              className="text-xs text-slate-500 font-mono"
+            >
+              {pegLoading ? '…' : '—'}
+            </span>
+          )}
+        </td>
+      ) : (
+        <>
+          {/* Current P/E (Trailing) — only shown when available */}
+          <td className="py-1.5 px-3 text-center">
+            {quote?.trailingPE ? (
+              <span className={`inline-block px-2 py-0.5 rounded-lg text-xs font-bold border font-mono transition ${getCurrentPeBadgeClass(quote.trailingPE)}`}>
+                {formatMultiple(quote.trailingPE)}
+              </span>
+            ) : (
+              <span className="text-xs text-slate-500 font-mono">—</span>
+            )}
+          </td>
 
-      {/* Forward P/E with custom valuation color tiers */}
-      <td className="py-1.5 px-3 text-center">
-        {quote?.forwardPE ? (
-          <span
-            title={`Forward P/E: ${formatMultiple(quote.forwardPE)}`}
-            className={`inline-block px-2 py-0.5 rounded-lg text-xs font-bold border font-mono transition ${getForwardPeBadgeClass(
-              quote.forwardPE
-            )}`}
-          >
-            {formatMultiple(quote.forwardPE)}
-          </span>
-        ) : (
-          <span className="text-xs text-slate-500 font-mono">—</span>
-        )}
-      </td>
+          {/* Forward P/E with custom valuation color tiers */}
+          <td className="py-1.5 px-3 text-center">
+            {quote?.forwardPE ? (
+              <span
+                title={`Forward P/E: ${formatMultiple(quote.forwardPE)}`}
+                className={`inline-block px-2 py-0.5 rounded-lg text-xs font-bold border font-mono transition ${getForwardPeBadgeClass(
+                  quote.forwardPE
+                )}`}
+              >
+                {formatMultiple(quote.forwardPE)}
+              </span>
+            ) : (
+              <span className="text-xs text-slate-500 font-mono">—</span>
+            )}
+          </td>
+        </>
+      )}
 
       {/* Actions */}
       <td className="py-1.5 px-2.5 text-right" onClick={(e) => e.stopPropagation()}>

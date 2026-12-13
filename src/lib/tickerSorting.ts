@@ -1,7 +1,7 @@
 import { UserTicker } from './types';
 import { resolveTracking } from './tracking';
 
-export type SortColumn = 'ticker' | 'price' | 'tracking' | 'diff' | 'currentPE' | 'forwardPE';
+export type SortColumn = 'ticker' | 'price' | 'tracking' | 'diff' | 'currentPE' | 'forwardPE' | 'peg';
 export type SortDirection = 'asc' | 'desc';
 
 export interface SortState {
@@ -40,7 +40,8 @@ export function sortTickers(
   tickers: UserTicker[],
   column: SortColumn | null,
   direction: SortDirection | null,
-  rates?: Record<string, number> | null
+  rates?: Record<string, number> | null,
+  pegRatios?: Record<string, number | null> | null
 ): UserTicker[] {
   if (!column || !direction) {
     return tickers;
@@ -108,6 +109,16 @@ export function sortTickers(
       case 'forwardPE': {
         const valA = a.quote?.forwardPE && a.quote.forwardPE > 0 ? a.quote.forwardPE : null;
         const valB = b.quote?.forwardPE && b.quote.forwardPE > 0 ? b.quote.forwardPE : null;
+        if (valA === null && valB === null) break;
+        if (valA === null) return 1;
+        if (valB === null) return -1;
+        result = direction === 'asc' ? valA - valB : valB - valA;
+        break;
+      }
+
+      case 'peg': {
+        const valA = pegRatios?.[a.symbol.toUpperCase()] ?? null;
+        const valB = pegRatios?.[b.symbol.toUpperCase()] ?? null;
         if (valA === null && valB === null) break;
         if (valA === null) return 1;
         if (valB === null) return -1;

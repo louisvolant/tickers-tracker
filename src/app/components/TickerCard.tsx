@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ArrowUp, ArrowDown, ChevronUp, ChevronDown } from 'lucide-react';
 import { UserTicker } from '@/lib/types';
-import { formatCurrency, formatPercent, formatMultiple, getForwardPeBadgeClass, getCurrentPeBadgeClass, flashMovedElement } from '@/lib/utils';
+import { formatCurrency, formatPercent, formatMultiple, getForwardPeBadgeClass, getCurrentPeBadgeClass, getPegBadgeClass, flashMovedElement } from '@/lib/utils';
+import { formatPeg, MetricMode } from '@/lib/peg';
 import { resolveTracking } from '@/lib/tracking';
 import { useI18n } from '@/context/I18nContext';
 import { useCurrencyRates } from '@/context/CurrencyContext';
@@ -22,6 +23,10 @@ interface TickerCardProps {
   isReorderMode?: boolean;
   /** Changes whenever this card has just been moved, to replay the highlight. */
   flashKey?: number;
+  metricMode?: MetricMode;
+  /** PEG ratio for this symbol; null when Yahoo has no usable growth data. */
+  peg?: number | null;
+  pegLoading?: boolean;
 }
 
 export function TickerCard({
@@ -35,6 +40,9 @@ export function TickerCard({
   onDelete,
   isReorderMode = false,
   flashKey,
+  metricMode = 'pe',
+  peg = null,
+  pegLoading = false,
 }: TickerCardProps) {
   const { t } = useI18n();
   const { rates } = useCurrencyRates();
@@ -91,24 +99,39 @@ export function TickerCard({
 
           <MarketStatusBadge quote={quote} />
 
-          {/* Current PE on line 2 */}
-          {quote?.trailingPE ? (
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border font-mono ${getCurrentPeBadgeClass(quote.trailingPE)}`}>
-              PE {formatMultiple(quote.trailingPE)}
-            </span>
-          ) : null}
-
-          {/* Forward PE on line 2 */}
-          {quote?.forwardPE ? (
+          {metricMode === 'peg' ? (
+            /* PEG alone in this mode: no trailing PE and no forward PE. */
             <span
-              title={`Forward P/E: ${formatMultiple(quote.forwardPE)}`}
-              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border font-mono ${getForwardPeBadgeClass(
-                quote.forwardPE
-              )}`}
+              data-testid={`peg-${ticker.symbol}`}
+              title={t('watchlist.pegHint')}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border font-mono ${
+                peg ? getPegBadgeClass(peg) : 'text-slate-400 bg-slate-800/60 border-slate-700/60'
+              }`}
             >
-              Fwd {formatMultiple(quote.forwardPE)}
+              {peg ? `PEG ${formatPeg(peg)}` : pegLoading ? '…' : '—'}
             </span>
-          ) : null}
+          ) : (
+            <>
+              {/* Current PE on line 2 */}
+              {quote?.trailingPE ? (
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border font-mono ${getCurrentPeBadgeClass(quote.trailingPE)}`}>
+                  PE {formatMultiple(quote.trailingPE)}
+                </span>
+              ) : null}
+
+              {/* Forward PE on line 2 */}
+              {quote?.forwardPE ? (
+                <span
+                  title={`Forward P/E: ${formatMultiple(quote.forwardPE)}`}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold border font-mono ${getForwardPeBadgeClass(
+                    quote.forwardPE
+                  )}`}
+                >
+                  Fwd {formatMultiple(quote.forwardPE)}
+                </span>
+              ) : null}
+            </>
+          )}
 
           {/* Reference target % diff (mobile parity with desktop table) */}
           {hasDiff ? (

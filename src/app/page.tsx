@@ -24,6 +24,11 @@ import {
   getExchangeFilters,
   groupTickersByExchange,
 } from '@/lib/displayModes';
+import {
+  isMetricMode,
+  MetricMode,
+  METRIC_MODE_STORAGE_KEY,
+} from '@/lib/peg';
 import { MOVED_TICKER_STORAGE_KEY } from '@/lib/utils';
 import { useActivePolling } from '@/lib/useActivePolling';
 import { filterTickersByQuery } from '@/lib/watchlistSearch';
@@ -73,6 +78,9 @@ function Dashboard() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [editingTicker, setEditingTicker] = useState<UserTicker | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('custom');
+  const [metricMode, setMetricMode] = useState<MetricMode>('pe');
+  const [pegRatios, setPegRatios] = useState<Record<string, number | null>>({});
+  const [pegLoading, setPegLoading] = useState(false);
   const [selectedExchanges, setSelectedExchanges] = useState<string[]>([]);
   const [watchlistQuery, setWatchlistQuery] = useState('');
   const [sortState, setSortState] = useState<{ column: SortColumn | null; direction: SortDirection | null }>({
@@ -141,6 +149,10 @@ function Dashboard() {
       if (saved === 'custom' || saved === 'alphabetical' || saved === 'by_exchange' || saved === 'reorder') {
         setDisplayMode(saved);
       }
+      const savedMetric = localStorage.getItem(METRIC_MODE_STORAGE_KEY);
+      if (isMetricMode(savedMetric)) {
+        setMetricMode(savedMetric);
+      }
     } catch {}
   }, []);
 
@@ -160,6 +172,31 @@ function Dashboard() {
     try {
       localStorage.setItem('ticker_tracker_display_mode', mode);
     } catch {}
+  };
+
+  /** Shared props for the valuation badge in table rows and mobile cards. */
+  const pegProps = (symbol: string) => ({
+    metricMode,
+    peg: pegRatios[symbol.toUpperCase()] ?? null,
+    pegLoading,
+  });
+
+  /** Switch between the P/E pair and PEG alone, keeping any active sort meaningful. */
+  const handleMetricModeChange = (mode: MetricMode) => {
+    setMetricMode(mode);
+    try {
+      localStorage.setItem(METRIC_MODE_STORAGE_KEY, mode);
+    } catch {}
+    setSortState((prev) => {
+      if (!prev.column || prev.column === 'ticker') return prev;
+      if (mode === 'peg' && (prev.column === 'currentPE' || prev.column === 'forwardPE')) {
+        return { column: 'peg', direction: prev.direction };
+      }
+      if (mode === 'pe' && prev.column === 'peg') {
+        return { column: 'forwardPE', direction: prev.direction };
+      }
+      return prev;
+    });
   };
 
   // Chips are derived from the current watchlist, so drop stale selections
@@ -182,13 +219,13 @@ function Dashboard() {
 
   const displayedTickers = useMemo(() => {
     if (sortColumn && sortDirection) {
-      return sortTickers(visibleTickers, sortColumn, sortDirection, rates);
+      return sortTickers(visibleTickers, sortColumn, sortDirection, rates, pegRatios);
     }
     if (displayMode === 'alphabetical') {
       return [...visibleTickers].sort((a, b) => a.symbol.localeCompare(b.symbol));
     }
     return visibleTickers;
-  }, [visibleTickers, displayMode, sortColumn, sortDirection, rates]);
+  }, [visibleTickers, displayMode, sortColumn, sortDirection, rates, pegRatios]);
 
   const exchangeGroups = useMemo(() => {
     if (displayMode === 'by_exchange') {
@@ -196,13 +233,49 @@ function Dashboard() {
       if (sortColumn && sortDirection) {
         return groups.map((g) => ({
           ...g,
-          tickers: sortTickers(g.tickers, sortColumn, sortDirection, rates),
+          tickers: sortTickers(g.tickers, sortColumn, sortDirection, rates, pegRatios),
         }));
       }
       return groups;
     }
     return [];
-  }, [visibleTickers, displayMode, sortColumn, sortDirection, rates]);
+  }, [visibleTickers, displayMode, sortColumn, sortDirection, rates, pegRatios]);
+
+  /**
+   * PEG values are loaded lazily: `quoteSummary` is a per-symbol Yahoo endpoint,
+   * so the watchlist must not pay for it on every quote refresh. Keying on the
+   * symbol list (not the ticker objects) means a 30 s quote poll does not
+   * re-trigger this request.
+   */
+  const pegSymbolsKey = useMemo(() => tickers.map((t) => t.symbol).join(','), [tickers]);
+
+  useEffect(() => {
+    if (metricMode !== 'peg' || !pegSymbolsKey) return;
+
+    const controller = new AbortController();
+    setPegLoading(true);
+    fetch(`/api/tickers/peg?symbols=${encodeURIComponent(pegSymbolsKey)}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`PEG request failed: ${res.status}`))))
+      .then((data) => {
+        if (!controller.signal.aborted) setPegRatios(data.pegs || {});
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') console.debug('PEG refresh skipped:', err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPegLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+      // When the symbol list empties or the mode is switched, .finally() never
+      // runs for an aborted request, so clear the loading flag here as well.
+      setPegLoading(false);
+    };
+  }, [metricMode, pegSymbolsKey]);
 
   // Online / offline detector
   useEffect(() => {
@@ -701,6 +774,8 @@ function Dashboard() {
             <DisplayModeSelector
               currentMode={displayMode}
               onModeChange={handleDisplayModeChange}
+              metricMode={metricMode}
+              onMetricModeChange={handleMetricModeChange}
             />
           </div>
         </div>
@@ -830,6 +905,7 @@ function Dashboard() {
                           sortColumn={sortColumn}
                           sortDirection={sortDirection}
                           onSort={handleColumnSort}
+                          metricMode={metricMode}
                           compact
                         />
                         <tbody className="divide-y divide-slate-800/40 text-sm">
@@ -837,6 +913,7 @@ function Dashboard() {
                             <TickerRow
                               key={ticker.id}
                               ticker={ticker}
+                              {...pegProps(ticker.symbol)}
                               index={idx}
                               totalCount={group.tickers.length}
                               onMoveUp={() => {}}
@@ -856,6 +933,7 @@ function Dashboard() {
                         <TickerCard
                           key={ticker.id}
                           ticker={ticker}
+                          {...pegProps(ticker.symbol)}
                           index={idx}
                           totalCount={group.tickers.length}
                           onMoveUp={() => {}}
@@ -879,12 +957,14 @@ function Dashboard() {
                       sortColumn={sortColumn}
                       sortDirection={sortDirection}
                       onSort={handleColumnSort}
+                      metricMode={metricMode}
                     />
                     <tbody className="divide-y divide-slate-800/40 text-sm">
                       {displayedTickers.map((ticker, idx) => (
                         <TickerRow
                           key={ticker.id}
                           ticker={ticker}
+                          {...pegProps(ticker.symbol)}
                           index={idx}
                           totalCount={displayedTickers.length}
                           onMoveUp={() => {}}
@@ -904,6 +984,7 @@ function Dashboard() {
                     <TickerCard
                       key={ticker.id}
                       ticker={ticker}
+                      {...pegProps(ticker.symbol)}
                       index={idx}
                       totalCount={displayedTickers.length}
                       onMoveUp={() => {}}
@@ -925,12 +1006,14 @@ function Dashboard() {
                       sortColumn={sortColumn}
                       sortDirection={sortDirection}
                       onSort={handleColumnSort}
+                      metricMode={metricMode}
                     />
                     <tbody className="divide-y divide-slate-800/40 text-sm">
                       {displayedTickers.map((ticker, idx) => (
                         <TickerRow
                           key={ticker.id}
                           ticker={ticker}
+                          {...pegProps(ticker.symbol)}
                           index={idx}
                           totalCount={displayedTickers.length}
                           flashKey={flashFor(ticker.id)}
@@ -976,6 +1059,7 @@ function Dashboard() {
                     <TickerCard
                       key={ticker.id}
                       ticker={ticker}
+                      {...pegProps(ticker.symbol)}
                       index={idx}
                       totalCount={displayedTickers.length}
                       isReorderMode={displayMode === 'reorder' && !sortColumn}

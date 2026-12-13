@@ -37,6 +37,8 @@
     "colDiff": "% Diff",
     "colCurrentPE": "Aktuelles KGV",
     "colForwardPE": "Forward KGV",
+    "colPeg": "PEG",
+    "pegHint": "PEG = Forward KGV ÷ erwartetes EPS-Wachstum FY+1. Unter 1 günstig, über 2 teuer.",
     "colActions": "Aktionen",
     "baseline": "Persönlicher Richtwert",
     "today": "heute",
@@ -125,6 +127,8 @@
     "analystsCount": "{count} Analysten",
     "impliedPeCol": "Forward KGV",
     "growthCol": "Erwartetes Wachstum",
+    "peg": "PEG",
+    "pegDesc": "Forward KGV ÷ EPS-Wachstum FY+1. < 1 günstig, > 2 teuer.",
     "revisionsCol": "Revisionen 30T",
     "whoAreAnalysts": "Woher stammen diese Schätzungen und wer bildet den Konsens?",
     "whoAreAnalystsDesc": "Schätzungen stammen von Sell-Side-Analysten führender Investmentbanken (Goldman Sachs, Morgan Stanley, JPMorgan, BNP Paribas, Kepler Cheuvreux usw.). Globale Finanzdatenanbieter (LSEG/Refinitiv, FactSet, S&P Global) aggregieren diese Modelle zum Konsens, der über Yahoo Finance bereitgestellt wird.",
@@ -198,7 +202,12 @@
     "alphabeticalDesc": "Nach Symbol sortiert",
     "byExchange": "Nach Handelsplatz",
     "byExchangeDesc": "Gruppiert nach Börse (NASDAQ, NYSE, Paris...)",
-    "exchangeCount": "{count} Ticker"
+    "exchangeCount": "{count} Ticker",
+    "metricLabel": "Bewertungskennzahl",
+    "metricPe": "KGV",
+    "metricPeg": "PEG",
+    "metricPeDesc": "Aktuelles KGV und Forward KGV anzeigen.",
+    "metricPegDesc": "Nur PEG anzeigen (Forward KGV ÷ EPS-Wachstum FY+1). Bei negativem Wachstum kein PEG."
   },
   "features": {
     "yahooTitle": "Yahoo Finance Engine",
