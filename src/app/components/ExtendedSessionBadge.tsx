@@ -47,8 +47,16 @@ export function ExtendedSessionBadge({ quote, variant = 'row' }: ExtendedSession
     ? getExtendedSessionBadgeClass(percent)
     : 'text-slate-400 bg-slate-800/60 border-slate-700/60';
 
-  const size = variant === 'page' ? 'gap-1 px-2 py-0.5 text-[11px]' : 'gap-0.5 px-1 py-0.2 text-[10px]';
+  const size =
+    variant === 'page'
+      ? 'gap-x-1 gap-y-0.5 px-2 py-1 text-[10px] sm:text-[11px] leading-tight max-w-full flex-wrap'
+      : 'gap-0.5 px-1 py-0.2 text-[10px]';
   const iconSize = variant === 'page' ? 'w-3 h-3' : 'w-2.5 h-2.5';
+  const icon = isPreMarket ? (
+    <Sunrise className={`${iconSize} shrink-0`} />
+  ) : (
+    <Moon className={`${iconSize} shrink-0`} />
+  );
 
   return (
     <>
@@ -58,15 +66,23 @@ export function ExtendedSessionBadge({ quote, variant = 'row' }: ExtendedSession
         title={title}
         className={`inline-flex items-center font-bold rounded border ${size} ${tone}`}
       >
-        {isPreMarket ? (
-          <Sunrise className={`${iconSize} shrink-0`} />
+        {variant === 'page' ? (
+          <>
+            {/* Group icon+label and percent+timestamp so narrow mobile cards wrap into clean rows instead of 3 crushed columns. */}
+            <span className="inline-flex items-center gap-1">
+              {icon}
+              <span>{label}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span>{formatPercent(percent)}</span>
+              {asOfLabel && <span className="font-medium opacity-80">· {asOfLabel}</span>}
+            </span>
+          </>
         ) : (
-          <Moon className={`${iconSize} shrink-0`} />
-        )}
-        {variant === 'page' && <span>{label}</span>}
-        <span>{formatPercent(percent)}</span>
-        {variant === 'page' && asOfLabel && (
-          <span className="font-medium opacity-80">· {asOfLabel}</span>
+          <>
+            {icon}
+            <span>{formatPercent(percent)}</span>
+          </>
         )}
       </span>
       {/* The desktop table has room for the timestamp next to the badge. */}
