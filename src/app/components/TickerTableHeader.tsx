@@ -24,6 +24,10 @@ interface SortableHeaderCellProps {
   compact?: boolean;
 }
 
+// Stick directly below the sticky Navbar (h-16 = 4rem) + MarketFilterBar (h-12 = 3rem).
+const STICKY_TH_CLASS =
+  'sticky top-28 z-20 bg-slate-950/95 backdrop-blur-md shadow-[inset_0_-1px_0_0_rgb(30,41,59)]';
+
 function SortableHeaderCell({
   column,
   label,
@@ -52,7 +56,7 @@ function SortableHeaderCell({
         isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'
       }
       data-testid={`th-sort-${column}`}
-      className={`${paddingClass} ${alignClass} cursor-pointer select-none transition-colors group ${
+      className={`${STICKY_TH_CLASS} ${paddingClass} ${alignClass} cursor-pointer select-none transition-colors group ${
         isActive ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white'
       }`}
     >
@@ -88,8 +92,8 @@ export function TickerTableHeader({
 
   return (
     <thead>
-      <tr className="border-b border-slate-800 bg-slate-950/70 text-[11px] font-semibold uppercase tracking-wider">
-        <th className={`${iconPadding} w-14 text-center`}>
+      <tr className="border-b border-slate-800 bg-slate-950/95 text-[11px] font-semibold uppercase tracking-wider">
+        <th className={`${STICKY_TH_CLASS} ${iconPadding} w-14 text-center`}>
           <ArrowUpDown className="w-3.5 h-3.5 mx-auto text-slate-500" />
         </th>
         <SortableHeaderCell
@@ -160,7 +164,7 @@ export function TickerTableHeader({
             />
           </>
         )}
-        <th className={`${actionPadding} text-right text-slate-400`}>
+        <th className={`${STICKY_TH_CLASS} ${actionPadding} text-right text-slate-400`}>
           {t('watchlist.colActions')}
         </th>
       </tr>

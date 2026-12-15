@@ -898,8 +898,8 @@ function Dashboard() {
                       </span>
                     </div>
 
-                    {/* Desktop Table for this exchange */}
-                    <div className="hidden md:block rounded-xl bg-slate-900/80 border border-slate-800/70 overflow-hidden shadow">
+                    {/* Desktop Table for this exchange (overflow-clip keeps rounded corners without breaking sticky headers) */}
+                    <div className="hidden md:block rounded-xl bg-slate-900/80 border border-slate-800/70 overflow-clip shadow">
                       <table className="w-full text-left border-collapse">
                         <TickerTableHeader
                           sortColumn={sortColumn}
@@ -951,7 +951,7 @@ function Dashboard() {
               /* Alphabetical A → Z View */
               <div>
                 {/* Desktop Table View (>= 768px) */}
-                <div className="hidden md:block rounded-2xl bg-slate-900/60 border border-slate-800/80 overflow-hidden shadow-xl">
+                <div className="hidden md:block rounded-2xl bg-slate-900/60 border border-slate-800/80 overflow-clip shadow-xl">
                   <table className="w-full text-left border-collapse">
                     <TickerTableHeader
                       sortColumn={sortColumn}
@@ -1000,7 +1000,7 @@ function Dashboard() {
               /* Custom / Manual Ordered View with Long-Press Drag & Drop */
               <div>
                 {/* Desktop Table View (>= 768px) */}
-                <div className="hidden md:block rounded-2xl bg-slate-900/60 border border-slate-800/80 overflow-hidden shadow-xl">
+                <div className="hidden md:block rounded-2xl bg-slate-900/60 border border-slate-800/80 overflow-clip shadow-xl">
                   <table className="w-full text-left border-collapse">
                     <TickerTableHeader
                       sortColumn={sortColumn}

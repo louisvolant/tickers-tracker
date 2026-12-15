@@ -60,11 +60,13 @@ export function MarketFilterBar({
     'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer active:scale-[0.98]';
 
   return (
+    /* Stick directly below the sticky Navbar (h-16 = 4rem) with fixed h-12 so
+     * the desktop table header can stack cleanly underneath at top-28. */
     <div
       role="group"
       aria-label={t('watchlist.filterLabel')}
       data-testid="market-filter-bar"
-      className="flex items-center gap-2 mb-4 overflow-x-auto pb-0.5"
+      className="sticky top-16 z-30 h-12 flex items-center gap-2 mb-4 overflow-x-auto bg-[#090d16]/95 backdrop-blur-md -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
       <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-500">
         <Filter className="w-3 h-3" />
