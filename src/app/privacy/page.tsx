@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { TrendingUp, ArrowLeft, ShieldCheck, Lock, Database, UserCheck, EyeOff } from 'lucide-react';
 import { getSiteUrl } from '@/lib/site';
 
@@ -18,21 +17,21 @@ export default function PrivacyPage() {
       {/* Header */}
       <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
+          <a href="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-cyan-400 p-[1.5px]">
               <div className="w-full h-full bg-slate-950 rounded-[7px] flex items-center justify-center">
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
               </div>
             </div>
             <span className="font-bold text-base text-white tracking-tight">Ticker-Tracker</span>
-          </Link>
-          <Link
+          </a>
+          <a
             href="/"
             className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Dashboard</span>
-          </Link>
+          </a>
         </div>
       </header>
 
@@ -141,8 +140,8 @@ export default function PrivacyPage() {
         {/* Footer links */}
         <div className="mt-12 pt-6 border-t border-slate-800 text-xs text-slate-500 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-4">
-            <Link href="/" className="hover:text-slate-300">Home</Link>
-            <Link href="/terms" className="hover:text-slate-300">Terms of Service</Link>
+            <a href="/" className="hover:text-slate-300">Home</a>
+            <a href="/terms" className="hover:text-slate-300">Terms of Service</a>
           </div>
           <div>© {new Date().getFullYear()} Ticker-Tracker. All rights reserved.</div>
         </div>

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { TrendingUp, ExternalLink } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -16,14 +15,14 @@ export function Footer() {
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           {/* Brand info */}
           <div className="flex flex-col items-center md:items-start text-center md:text-left">
-            <Link href="/" className="flex items-center gap-2 mb-1.5">
+            <a href="/" className="flex items-center gap-2 mb-1.5">
               <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-emerald-500 to-cyan-400 p-[1px]">
                 <div className="w-full h-full bg-slate-950 rounded-[7px] flex items-center justify-center">
                   <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
                 </div>
               </div>
               <span className="font-bold text-sm text-white tracking-tight">Ticker-Tracker</span>
-            </Link>
+            </a>
             <p className="text-[11px] text-slate-400 max-w-md leading-relaxed">
               {t('app.disclaimer')}
             </p>
@@ -39,15 +38,15 @@ export function Footer() {
           {/* Links & Language Switcher */}
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <nav className="flex flex-wrap items-center justify-center gap-4 text-xs" aria-label="Footer Navigation">
-              <Link href="/" className="hover:text-white transition">
+              <a href="/" className="hover:text-white transition">
                 {t('footer.home')}
-              </Link>
-              <Link href="/privacy" className="hover:text-white transition">
+              </a>
+              <a href="/privacy" className="hover:text-white transition">
                 {t('footer.privacy')}
-              </Link>
-              <Link href="/terms" className="hover:text-white transition">
+              </a>
+              <a href="/terms" className="hover:text-white transition">
                 {t('footer.terms')}
-              </Link>
+              </a>
               <a
                 href="https://www.louisvolant.com"
                 target="_blank"

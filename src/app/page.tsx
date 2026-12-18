@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { I18nProvider, useI18n } from '@/context/I18nContext';
 import { CurrencyProvider, useCurrencyRates } from '@/context/CurrencyContext';
@@ -69,7 +68,6 @@ function Dashboard() {
   const { user, loading: authLoading, openAuthModal, refreshUser } = useAuth();
   const { t } = useI18n();
   const { rates } = useCurrencyRates();
-  const router = useRouter();
   const [tickers, setTickers] = useState<UserTicker[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -138,8 +136,10 @@ function Dashboard() {
    * shortcuts all work, and the page paints once with its final layout.
    */
   const openTickerDetails = useCallback(
-    (ticker: UserTicker) => router.push(`/ticker/${encodeURIComponent(ticker.symbol)}`),
-    [router]
+    (ticker: UserTicker) => {
+      window.location.assign(`/ticker/${encodeURIComponent(ticker.symbol)}`);
+    },
+    []
   );
 
   // Load user's preferred display mode from localStorage

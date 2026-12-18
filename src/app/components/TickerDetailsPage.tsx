@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Loader2,
@@ -85,7 +84,6 @@ export function TickerDetailsPage({ symbol }: { symbol: string }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const { rates } = useCurrencyRates();
-  const router = useRouter();
 
   const [range, setRange] = useState<TimeRange>('1mo');
   const [details, setDetails] = useState<TickerDetails | null>(null);
@@ -133,7 +131,9 @@ export function TickerDetailsPage({ symbol }: { symbol: string }) {
    * can be entered directly from a shared link or a PWA launch, in which case
    * going back would leave the site entirely.
    */
-  const goHome = useCallback(() => router.push('/'), [router]);
+  const goHome = useCallback(() => {
+    window.location.assign('/');
+  }, []);
 
   /**
    * Persist a new reference target / notes, locally and server-side.
