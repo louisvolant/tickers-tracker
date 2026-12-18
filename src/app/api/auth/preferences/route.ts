@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser, setSessionUser } from '@/lib/session';
+import { getRequestOrigin } from '@/lib/env';
+import { appendCookie, jsonResponse } from '@/lib/http';
+import { buildRefreshedSessionCookie, getSessionUser } from '@/lib/session';
 import { ISO_FIAT_CURRENCIES } from '@/lib/currencies';
 import { getUserRepository } from '@/lib/users';
 import { assertSameOrigin } from '@/lib/sameOrigin';
@@ -9,13 +10,13 @@ export const runtime = 'nodejs';
 /**
  * PATCH /api/auth/preferences - Update the user's preferred reference currency.
  */
-export async function PATCH(request: NextRequest) {
+export async function PATCH(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const sessionUser = await getSessionUser();
+  const sessionUser = await getSessionUser(request);
   if (!sessionUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -23,11 +24,11 @@ export async function PATCH(request: NextRequest) {
     try {
       ({ preferredCurrency } = await request.json());
     } catch {
-      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid request body' }, { status: 400 });
     }
 
     if (typeof preferredCurrency !== 'string' || !ISO_FIAT_CURRENCIES.has(preferredCurrency.toUpperCase())) {
-      return NextResponse.json({ error: 'Invalid currency code' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid currency code' }, { status: 400 });
     }
 
     const code = preferredCurrency.toUpperCase();
@@ -35,17 +36,22 @@ export async function PATCH(request: NextRequest) {
     const repo = getUserRepository();
     const user = await repo.findById(sessionUser.id);
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return jsonResponse({ error: 'User not found' }, { status: 404 });
     }
 
     await repo.updatePreferredCurrency(user.id, code);
 
     const updated = { ...sessionUser, preferredCurrency: code };
-    await setSessionUser(updated);
+    const session = await buildRefreshedSessionCookie(
+      updated,
+      getRequestOrigin(request).startsWith('https://')
+    );
 
-    return NextResponse.json({ user: updated });
+    const response = jsonResponse({ user: updated });
+    appendCookie(response, session.name, session.value, session.options);
+    return response;
   } catch (err) {
     console.error('Error updating preferences:', err);
-    return NextResponse.json({ error: 'Failed to update preferences' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to update preferences' }, { status: 500 });
   }
 }

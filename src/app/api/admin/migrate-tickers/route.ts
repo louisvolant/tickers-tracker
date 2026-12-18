@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { getEnvVar } from '@/lib/env';
+import { jsonResponse } from '@/lib/http';
 import { kvGet } from '@/lib/kv';
 import type { UserRecord } from '@/lib/types';
 import { getD1Binding } from '@/lib/users';
@@ -22,23 +22,23 @@ export const dynamic = 'force-dynamic';
  * never deletes KV; keep the secret until the verifier reports
  * `complete: true` with `mismatches: 0` and the app has run on D1.
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const secret = getEnvVar('MIGRATION_SECRET');
   if (!secret) {
-    return NextResponse.json({ error: 'MIGRATION_SECRET is not configured' }, { status: 503 });
+    return jsonResponse({ error: 'MIGRATION_SECRET is not configured' }, { status: 503 });
   }
 
   const provided = (request.headers.get('authorization') || '')
     .replace(/^Bearer\s+/i, '')
     .trim();
   if (provided !== secret) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const repo = getD1WatchlistRepository();
   const db = getD1Binding();
   if (!repo || !db) {
-    return NextResponse.json(
+    return jsonResponse(
       { error: 'The D1 binding is not available' },
       { status: 503 }
     );
@@ -60,17 +60,17 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const verify = request.nextUrl.searchParams.get('verify') === '1';
+    const verify = new URL(request.url).searchParams.get('verify') === '1';
     const result = verify
       ? await verifyTickers(repo, kvTickerMigrationSource, resolveUserId)
       : await backfillTickers(repo, kvTickerMigrationSource, resolveUserId);
 
-    return NextResponse.json(
+    return jsonResponse(
       { verify, ...result },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (err) {
     console.error('Watchlist migration failed:', err);
-    return NextResponse.json({ error: 'Migration failed' }, { status: 500 });
+    return jsonResponse({ error: 'Migration failed' }, { status: 500 });
   }
 }

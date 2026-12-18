@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getSessionUser } from '@/lib/session';
 import {
   addPushSubscription,
@@ -20,23 +20,23 @@ export const dynamic = 'force-dynamic';
  * number of devices currently subscribed, so the UI can show the push state
  * without duplicating the browser's own permission state.
  */
-export async function GET() {
-  const user = await getSessionUser();
+export async function GET(request: Request) {
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
     const vapid = getVapidKeys();
     const subscriptions = await getPushSubscriptions(user.id);
 
-    return NextResponse.json(
+    return jsonResponse(
       { publicKey: vapid?.publicKey ?? null, count: subscriptions.length },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (err) {
     console.error('Error reading push subscriptions:', err);
-    return NextResponse.json({ error: 'Failed to read subscriptions' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to read subscriptions' }, { status: 500 });
   }
 }
 
@@ -46,17 +46,17 @@ export async function GET() {
  * Persists the browser PushSubscription returned by `pushManager.subscribe()`.
  * Idempotent: subscribing the same endpoint again refreshes it in place.
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   if (!getVapidKeys()) {
-    return NextResponse.json({ error: 'Web push is not configured' }, { status: 503 });
+    return jsonResponse({ error: 'Web push is not configured' }, { status: 503 });
   }
 
   try {
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const subscription = parsePushSubscription(body?.subscription);
 
     if (!subscription) {
-      return NextResponse.json({ error: 'Invalid push subscription' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid push subscription' }, { status: 400 });
     }
 
     const count = await addPushSubscription(
@@ -73,10 +73,10 @@ export async function POST(request: NextRequest) {
       request.headers.get('user-agent') || undefined
     );
 
-    return NextResponse.json({ count }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return jsonResponse({ count }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     console.error('Error saving push subscription:', err);
-    return NextResponse.json({ error: 'Failed to save subscription' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to save subscription' }, { status: 500 });
   }
 }
 
@@ -86,28 +86,28 @@ export async function POST(request: NextRequest) {
  * Removes one device. Used when the user disables notifications, and by the
  * account deletion flow (which drops the whole key).
  */
-export async function DELETE(request: NextRequest) {
+export async function DELETE(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    const fromQuery = request.nextUrl.searchParams.get('endpoint');
+    const fromQuery = new URL(request.url).searchParams.get('endpoint');
     const body = fromQuery ? null : await request.json().catch(() => null);
     const endpoint = fromQuery || body?.endpoint;
 
     if (!isAcceptablePushEndpoint(endpoint)) {
-      return NextResponse.json({ error: 'Invalid push endpoint' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid push endpoint' }, { status: 400 });
     }
 
     const removed = await removePushSubscription(user.id, endpoint);
-    return NextResponse.json({ removed }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return jsonResponse({ removed }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     console.error('Error removing push subscription:', err);
-    return NextResponse.json({ error: 'Failed to remove subscription' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to remove subscription' }, { status: 500 });
   }
 }

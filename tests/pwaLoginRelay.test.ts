@@ -2,7 +2,6 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NextRequest } from 'next/server';
 import { setRuntimeEnv } from '../src/lib/env';
 import { D1UserRepository } from '../src/lib/users.d1';
 import { createSqliteDatabase, SqliteD1 } from './helpers/sqliteD1';
@@ -45,12 +44,12 @@ function randomNonce(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 }
 
-function initiateRequest(nonce: string): NextRequest {
-  return new NextRequest(`http://localhost:3000/api/auth/google?pwa=1&nonce=${nonce}`);
+function initiateRequest(nonce: string): Request {
+  return new Request(`http://localhost:3000/api/auth/google?pwa=1&nonce=${nonce}`);
 }
 
-function statusRequest(nonce: string): NextRequest {
-  return new NextRequest(`http://localhost:3000/api/auth/login-status?ticket=${nonce}`);
+function statusRequest(nonce: string): Request {
+  return new Request(`http://localhost:3000/api/auth/login-status?ticket=${nonce}`);
 }
 
 /** Mock the two Google calls and record every token-exchange body. */
@@ -114,7 +113,7 @@ describe('Standalone (home-screen app) Google login relay', () => {
 
     try {
       const response = await googleAuth(
-        new NextRequest('http://localhost:3000/api/auth/google?pwa=1&nonce=not-a-valid-nonce!')
+        new Request('http://localhost:3000/api/auth/google?pwa=1&nonce=not-a-valid-nonce!')
       );
       assert.strictEqual(response.status, 307);
       assert.ok((response.headers.get('set-cookie') || '').includes('tt_oauth_txn'));
@@ -150,7 +149,7 @@ describe('Standalone (home-screen app) Google login relay', () => {
       mockGoogleFetch(email, bodies);
 
       const callback = await googleCallback(
-        new NextRequest(
+        new Request(
           `http://localhost:3000/api/auth/callback/google?code=relay-code&state=${encodeURIComponent(state)}`
         )
       );
@@ -210,13 +209,13 @@ describe('Standalone (home-screen app) Google login relay', () => {
       const state = new URL(init.headers.get('location') || '').searchParams.get('state') || '';
       const callbackUrl = `http://localhost:3000/api/auth/callback/google?code=relay-code&state=${encodeURIComponent(state)}`;
 
-      const first = await googleCallback(new NextRequest(callbackUrl));
+      const first = await googleCallback(new Request(callbackUrl));
       assert.strictEqual(first.status, 303);
       assert.match(first.headers.get('location') || '', /pwa_login=complete/);
 
       // Replaying the same code and state: the ticket is completed, so its
       // verifier is gone and the exchange never runs again.
-      const second = await googleCallback(new NextRequest(callbackUrl));
+      const second = await googleCallback(new Request(callbackUrl));
       assert.strictEqual(second.status, 303);
       assert.match(second.headers.get('location') || '', /auth_error=invalid_state/);
       assert.strictEqual(bodies.length, 1);
@@ -232,7 +231,7 @@ describe('Standalone (home-screen app) Google login relay', () => {
 
     try {
       const response = await googleCallback(
-        new NextRequest('http://localhost:3000/api/auth/callback/google?code=x&state=garbage')
+        new Request('http://localhost:3000/api/auth/callback/google?code=x&state=garbage')
       );
       assert.strictEqual(response.status, 303);
       assert.match(response.headers.get('location') || '', /auth_error=invalid_state/);
@@ -243,7 +242,7 @@ describe('Standalone (home-screen app) Google login relay', () => {
 
   test('an invalid ticket id is reported as invalid by the poll', async () => {
     const response = await loginStatus(
-      new NextRequest('http://localhost:3000/api/auth/login-status?ticket=not-a-nonce')
+      new Request('http://localhost:3000/api/auth/login-status?ticket=not-a-nonce')
     );
     assert.strictEqual((await response.json()).status, 'invalid');
   });

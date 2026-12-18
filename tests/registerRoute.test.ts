@@ -1,6 +1,5 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { NextRequest } from 'next/server';
 import { POST } from '../src/app/api/auth/register/route';
 import { getUserRepository } from '../src/lib/users';
 
@@ -13,11 +12,11 @@ const PASSWORD = 'StrongPass123!';
 function registerRequest(
   body: Record<string, unknown>,
   origin?: string
-): NextRequest {
+): Request {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (origin) headers.origin = origin;
 
-  return new NextRequest('http://localhost:3000/api/auth/register', {
+  return new Request('http://localhost:3000/api/auth/register', {
     method: 'POST',
     headers,
     body: JSON.stringify(body),

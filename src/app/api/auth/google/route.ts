@@ -1,6 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-
 import { getEnvVar, getRequestOrigin } from '@/lib/env';
+import { appendCookie, redirectResponse } from '@/lib/http';
 import { createLoginTicketState } from '@/lib/session';
 import {
   createLoginTicket,
@@ -30,13 +29,13 @@ function buildGoogleAuthUrl(
   );
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const clientId = getEnvVar('GOOGLE_CLIENT_ID');
   const origin = getRequestOrigin(request);
   const redirectUri = `${origin}/api/auth/callback/google`;
 
   if (!clientId) {
-    return NextResponse.redirect(`${origin}?auth_error=google_oauth_not_configured`);
+    return redirectResponse(`${origin}?auth_error=google_oauth_not_configured`, 307);
   }
 
   const { searchParams } = new URL(request.url);
@@ -50,15 +49,18 @@ export async function GET(request: NextRequest) {
   if (searchParams.get('pwa') === '1' && isValidLoginTicketId(ticketId)) {
     const ticket = await createLoginTicket(ticketId);
     const state = await createLoginTicketState(ticketId);
-    return NextResponse.redirect(buildGoogleAuthUrl(clientId, redirectUri, state, ticket.codeChallenge));
+    return redirectResponse(buildGoogleAuthUrl(clientId, redirectUri, state, ticket.codeChallenge), 307);
   }
 
   // Browser flow: CSRF `state` plus the PKCE verifier, bound to this browser
   // by a short-lived HttpOnly cookie that only the callback route can read.
   const txn = await createOAuthTransaction();
 
-  const response = NextResponse.redirect(buildGoogleAuthUrl(clientId, redirectUri, txn.state, txn.codeChallenge));
-  response.cookies.set(OAUTH_TXN_COOKIE, txn.cookieValue, {
+  const response = redirectResponse(
+    buildGoogleAuthUrl(clientId, redirectUri, txn.state, txn.codeChallenge),
+    307
+  );
+  appendCookie(response, OAUTH_TXN_COOKIE, txn.cookieValue, {
     httpOnly: true,
     // SameSite=Lax is sufficient: Google's redirect back is a top-level GET
     // navigation, which Lax cookies accompany.

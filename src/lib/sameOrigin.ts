@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { getEnvVar } from '@/lib/env';
 
 // Public origins that may front the app. The list is intentionally explicit:
@@ -62,11 +61,14 @@ function allowedHosts(request: Request): Set<string> {
   return allowed;
 }
 
-function forbidden(): NextResponse {
-  return NextResponse.json(
-    { error: 'invalid_origin' },
-    { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
-  );
+function forbidden(): Response {
+  return new Response(JSON.stringify({ error: 'invalid_origin' }), {
+    status: 403,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'private, no-store',
+    },
+  });
 }
 
 /**
@@ -77,7 +79,7 @@ function forbidden(): NextResponse {
  * often omit them, and a missing header is not a cross-site forgery signal.
  * The framework auth routes and signed webhooks do not use this helper.
  */
-export function assertSameOrigin(request: Request): NextResponse | null {
+export function assertSameOrigin(request: Request): Response | null {
   const origin = request.headers.get('origin')?.trim();
   const referer = request.headers.get('referer')?.trim();
   const raw = origin || referer;

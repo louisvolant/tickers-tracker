@@ -1,13 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { passwordMarker, verifyPassword } from '@/lib/authCrypto';
 import { createSessionCookie } from '@/lib/session';
 import { getRequestOrigin } from '@/lib/env';
+import { appendCookie, jsonResponse } from '@/lib/http';
 import { getUserRepository } from '@/lib/users';
 import { assertSameOrigin } from '@/lib/sameOrigin';
 
 export const runtime = 'nodejs';
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const { email, password } = await request.json();
 
     if (!email || !password) {
-      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+      return jsonResponse({ error: 'Email and password are required' }, { status: 400 });
     }
 
     const cleanEmail = email.trim().toLowerCase();
@@ -23,12 +23,12 @@ export async function POST(request: NextRequest) {
     const user = await repo.findByEmail(cleanEmail);
 
     if (!user || !user.hashedPassword) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+      return jsonResponse({ error: 'Invalid email or password' }, { status: 401 });
     }
 
     const isValid = await verifyPassword(password, user.hashedPassword);
     if (!isValid) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+      return jsonResponse({ error: 'Invalid email or password' }, { status: 401 });
     }
 
     // Best-effort: a local database that has not applied migration 0003 must
@@ -54,12 +54,14 @@ export async function POST(request: NextRequest) {
       passwordMarker(user.hashedPassword)
     );
 
-    const response = NextResponse.json({ user: sessionUser });
-    response.cookies.set(session.name, session.value, session.options);
-    response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+    const response = jsonResponse(
+      { user: sessionUser },
+      { headers: { 'Cache-Control': 'private, no-store, max-age=0, must-revalidate' } }
+    );
+    appendCookie(response, session.name, session.value, session.options);
     return response;
   } catch (err) {
     console.error('Login error:', err);
-    return NextResponse.json({ error: 'Failed to sign in' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to sign in' }, { status: 500 });
   }
 }

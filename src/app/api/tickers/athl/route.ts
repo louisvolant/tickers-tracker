@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getSessionUser } from '@/lib/session';
 import { getAthlSnapshot } from '@/lib/athl';
 import { assertSameOrigin } from '@/lib/sameOrigin';
@@ -13,34 +13,34 @@ export const dynamic = 'force-dynamic';
  * Authenticated and uncached at the HTTP layer: the snapshot itself is cached in
  * KV for a day, so repeated clicks never turn into repeated Yahoo calls.
  */
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const symbol = request.nextUrl.searchParams.get('symbol');
+  const symbol = new URL(request.url).searchParams.get('symbol');
   if (!symbol || !symbol.trim()) {
-    return NextResponse.json({ error: 'Missing symbol parameter' }, { status: 400 });
+    return jsonResponse({ error: 'Missing symbol parameter' }, { status: 400 });
   }
 
   try {
     const snapshot = await getAthlSnapshot(symbol);
     if (!snapshot) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: `No ATH/ATL history available for "${symbol.toUpperCase()}"` },
         { status: 404 }
       );
     }
 
-    return NextResponse.json(snapshot, {
+    return jsonResponse(snapshot, {
       headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (err) {
     console.error(`Error in /api/tickers/athl for ${symbol}:`, err);
-    return NextResponse.json({ error: 'Failed to fetch ATH/ATL' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to fetch ATH/ATL' }, { status: 500 });
   }
 }

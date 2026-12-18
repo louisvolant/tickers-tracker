@@ -1,5 +1,5 @@
-import { cookies } from 'next/headers';
 import { passwordMarker, signSession, verifySession } from './authCrypto';
+import { getCookieFromRequest, type CookieOptions } from './http';
 import {
   isValidLoginTicketId,
   PWA_LOGIN_TICKET_TTL_SEC,
@@ -56,6 +56,20 @@ export function sessionCookieAttributes(secure: boolean): SessionCookieOptions {
   };
 }
 
+/** Cookie attributes that immediately expire the session cookie on the client. */
+export function clearedSessionCookieOptions(
+  secure: boolean = process.env.NODE_ENV === 'production'
+): CookieOptions {
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+    expires: new Date(0),
+  };
+}
+
 /** Shape of the signed session token payload. */
 export interface SessionPayload {
   user: SessionUser;
@@ -90,7 +104,7 @@ export function isPasswordMarkerValid(
  * least 32 characters long, and never be the default that used to be
  * committed in this repository. In production a missing secret is a hard
  * error; outside production an unconfigured environment falls back to an
- * ephemeral per-process random secret so `next dev` keeps working.
+ * ephemeral per-process random secret so local dev keeps working.
  */
 export function getSessionSecret(): string {
   const secret = getEnvVar('SESSION_SECRET');
@@ -185,10 +199,13 @@ export async function verifyLoginTicketState(state: string): Promise<string | nu
   }
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+/**
+ * Resolve and validate the current authenticated user from the Web `Request`
+ * Cookie header, checking both HMAC signature and current repository state.
+ */
+export async function getSessionUser(request: Request): Promise<SessionUser | null> {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const token = getCookieFromRequest(request, SESSION_COOKIE_NAME);
     if (!token) return null;
 
     const session = await verifySession<SessionPayload>(token, getSessionSecret());
@@ -213,20 +230,16 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 }
 
-export async function setSessionUser(
+/**
+ * Build a re-signed session cookie preserving the user's current password marker.
+ */
+export async function buildRefreshedSessionCookie(
   user: SessionUser,
   secure: boolean = process.env.NODE_ENV === 'production'
-): Promise<void> {
+): Promise<SessionCookie> {
   // Re-derive the password marker from the repository so the re-signed token
   // stays valid afterwards: the marker is part of the signed payload, and a
   // marker-less re-sign would invalidate the session on its next request.
   const record = await getUserRepository().findById(user.id);
-  const cookie = await createSessionCookie(user, secure, passwordMarker(record?.hashedPassword));
-  const cookieStore = await cookies();
-  cookieStore.set(cookie.name, cookie.value, cookie.options);
-}
-
-export async function clearSession(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  return createSessionCookie(user, secure, passwordMarker(record?.hashedPassword));
 }

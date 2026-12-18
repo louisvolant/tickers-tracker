@@ -1,6 +1,6 @@
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert';
-import { getEnvVar, setRuntimeEnv } from '../src/lib/env.ts';
+import { getEnvVar, runWithWorkerEnv, setRuntimeEnv } from '../src/lib/env.ts';
 import { kvDelete, kvGet, kvList, kvPut } from '../src/lib/kv.ts';
 
 /**
@@ -59,5 +59,24 @@ describe('Runtime environment injection', () => {
 
     setRuntimeEnv(null);
     assert.notStrictEqual(getEnvVar('CRON_SECRET'), 'from-worker');
+  });
+
+  test('runWithWorkerEnv isolates bindings across concurrent async requests', async () => {
+    setRuntimeEnv({ CRON_SECRET: 'fallback' });
+
+    const [a, b] = await Promise.all([
+      runWithWorkerEnv({ CRON_SECRET: 'req-a' }, async () => {
+        await new Promise((r) => setTimeout(r, 15));
+        return getEnvVar('CRON_SECRET');
+      }),
+      runWithWorkerEnv({ CRON_SECRET: 'req-b' }, async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        return getEnvVar('CRON_SECRET');
+      }),
+    ]);
+
+    assert.strictEqual(a, 'req-a');
+    assert.strictEqual(b, 'req-b');
+    assert.strictEqual(getEnvVar('CRON_SECRET'), 'fallback');
   });
 });

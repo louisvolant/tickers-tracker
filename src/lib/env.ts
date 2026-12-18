@@ -1,35 +1,43 @@
-import type { NextRequest } from 'next/server';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
- * Worker bindings for invocations that have no request context.
+ * Worker bindings for invocations that have no request-scoped context or run
+ * inside a custom runtime wrapper.
  *
- * `scheduled` and `queue` handlers receive `env` directly, and unlike a fetch
- * request there is no OpenNext context to read it from. The handler stores the
- * bindings here once, and `getEnvVar()` / `kv.ts` consult them first.
- *
- * The value is per Worker, not per request: every invocation of the same Worker
- * sees the same bindings, so a module-level holder cannot leak data between
- * users or requests.
+ * - HTTP requests run inside `runWithWorkerEnv(env, ...)` backed by
+ *   `AsyncLocalStorage`, keeping bindings isolated per request across concurrent
+ *   isolates and avoiding any framework-specific context helper.
+ * - `scheduled` and `queue` handlers (and unit tests) call `setRuntimeEnv(env)`.
  */
+const requestEnvStorage = new AsyncLocalStorage<Record<string, any>>();
 let runtimeEnv: Record<string, any> | null = null;
+
+export function runWithWorkerEnv<T>(
+  env: Record<string, any> | null | undefined,
+  fn: () => T
+): T {
+  if (!env) return fn();
+  return requestEnvStorage.run(env, fn);
+}
 
 export function setRuntimeEnv(env: Record<string, any> | null): void {
   runtimeEnv = env;
 }
 
 export function getRuntimeEnv(): Record<string, any> | null {
-  return runtimeEnv;
+  return requestEnvStorage.getStore() ?? runtimeEnv;
 }
 
 function getRuntimeEnvValue(name: string): string | undefined {
-  const value = runtimeEnv?.[name];
+  const active = getRuntimeEnv();
+  const value = active?.[name];
   return typeof value === 'string' && value ? value : undefined;
 }
 
 /**
  * Universal environment variable resolver supporting:
- * 1. Runtime bindings injected by a scheduled/queue handler
- * 2. OpenNext Cloudflare context (ctx.env)
+ * 1. Request-scoped AsyncLocalStorage / scheduled handler Worker bindings
+ * 2. OpenNext Cloudflare context fallback (legacy bridge during transition)
  * 3. Node.js process.env
  * 4. Cloudflare Workers globalThis bindings
  */
@@ -45,7 +53,7 @@ export function getEnvVar(name: string): string | undefined {
       return ctx.env[name];
     }
   } catch {
-    // Fall through to process.env / globalThis
+    // Non-OpenNext runtime: fall through to process.env / globalThis
   }
 
   if (process.env[name]) {
@@ -71,7 +79,7 @@ export function getEnvVar(name: string): string | undefined {
  * respecting reverse proxies (x-forwarded-host, x-forwarded-proto)
  * and optional explicit APP_URL configuration.
  */
-export function getRequestOrigin(request: NextRequest): string {
+export function getRequestOrigin(request: Request): string {
   const envUrl = getEnvVar('NEXT_PUBLIC_APP_URL') || getEnvVar('APP_URL');
   if (envUrl) {
     return envUrl.replace(/\/+$/, '');
@@ -85,5 +93,5 @@ export function getRequestOrigin(request: NextRequest): string {
     return `${forwardedProto}://${forwardedHost}`;
   }
 
-  return request.nextUrl.origin;
+  return new URL(request.url).origin;
 }

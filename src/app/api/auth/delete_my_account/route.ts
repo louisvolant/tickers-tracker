@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser, clearSession } from '@/lib/session';
+import { getRequestOrigin } from '@/lib/env';
+import { appendCookie, jsonResponse } from '@/lib/http';
+import { clearedSessionCookieOptions, getSessionUser, SESSION_COOKIE_NAME } from '@/lib/session';
 import { kvDelete } from '@/lib/kv';
 import { getUserRepository } from '@/lib/users';
 import { assertSameOrigin } from '@/lib/sameOrigin';
@@ -7,13 +8,13 @@ import { getWatchlistRepository } from '@/lib/tickerStore';
 
 export const runtime = 'nodejs';
 
-async function handleDeleteAccount(request: NextRequest) {
+async function handleDeleteAccount(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const sessionUser = await getSessionUser();
+  const sessionUser = await getSessionUser(request);
   if (!sessionUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -39,20 +40,24 @@ async function handleDeleteAccount(request: NextRequest) {
     }
     await kvDelete(`user:by-id:${sessionUser.id}`);
 
-    // Clear session cookie
-    await clearSession();
-
-    return NextResponse.json({ success: true, message: 'Account deleted successfully' });
+    const response = jsonResponse({ success: true, message: 'Account deleted successfully' });
+    appendCookie(
+      response,
+      SESSION_COOKIE_NAME,
+      '',
+      clearedSessionCookieOptions(getRequestOrigin(request).startsWith('https://'))
+    );
+    return response;
   } catch (err) {
     console.error('Delete account error:', err);
-    return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to delete account' }, { status: 500 });
   }
 }
 
-export async function DELETE(request: NextRequest) {
+export async function DELETE(request: Request) {
   return handleDeleteAccount(request);
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   return handleDeleteAccount(request);
 }

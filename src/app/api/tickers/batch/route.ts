@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getSessionUser } from '@/lib/session';
 import { getQuotesBatched } from '@/lib/yahooFinance';
 import { UserTicker } from '@/lib/types';
@@ -17,13 +17,13 @@ export const runtime = 'nodejs';
  * Quotes are fetched with getQuotesBatched() (one Yahoo request per chunk) rather
  * than one getQuote() per symbol, so a 25-symbol paste stays cheap.
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -36,11 +36,11 @@ export async function POST(request: NextRequest) {
     const symbols = parseTickerSymbols(raw);
 
     if (symbols.length === 0) {
-      return NextResponse.json({ error: 'No valid ticker symbol provided' }, { status: 400 });
+      return jsonResponse({ error: 'No valid ticker symbol provided' }, { status: 400 });
     }
 
     if (symbols.length > MAX_BATCH_TICKERS) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: `Too many symbols. Maximum: ${MAX_BATCH_TICKERS}` },
         { status: 400 }
       );
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     const toFetch = symbols.filter((symbol) => !existing.has(symbol));
 
     if (toFetch.length === 0) {
-      return NextResponse.json(
+      return jsonResponse(
         { added: [], skipped, failed: [] },
         { headers: { 'Cache-Control': 'private, no-store' } }
       );
@@ -91,12 +91,12 @@ export async function POST(request: NextRequest) {
       await repo.addMany(user.id, added);
     }
 
-    return NextResponse.json(
+    return jsonResponse(
       { added, skipped, failed },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (err) {
     console.error('Error in /api/tickers/batch:', err);
-    return NextResponse.json({ error: 'Failed to add tickers' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to add tickers' }, { status: 500 });
   }
 }

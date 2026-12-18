@@ -1,14 +1,14 @@
-import { NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getSessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const user = await getSessionUser();
-    return NextResponse.json({ user });
+    const user = await getSessionUser(request);
+    return jsonResponse({ user });
   } catch (err) {
     console.error('Check auth error:', err);
-    return NextResponse.json({ user: null });
+    return jsonResponse({ user: null });
   }
 }

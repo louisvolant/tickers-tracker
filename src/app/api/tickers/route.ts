@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getSessionUser } from '@/lib/session';
 import { getQuote, getBatchQuotes } from '@/lib/yahooFinance';
 import { attachQuotes } from '@/lib/watchlistQuotes';
@@ -41,20 +41,20 @@ function parseAlertCurrency(value: unknown): { valid: boolean; code: string | nu
 /**
  * GET /api/tickers - Retrieve authenticated user's tickers with live quotes
  */
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
     const tickers = await getWatchlistRepository().list(user.id);
 
     if (tickers.length === 0) {
-      return NextResponse.json({ tickers: [] });
+      return jsonResponse({ tickers: [] });
     }
 
     // Enrich with quotes. Symbols Yahoo could not answer for are left without a
@@ -65,30 +65,30 @@ export async function GET(request: NextRequest) {
 
     const enrichedTickers = attachQuotes(tickers, quotes);
 
-    return NextResponse.json({ tickers: enrichedTickers });
+    return jsonResponse({ tickers: enrichedTickers });
   } catch (err) {
     console.error('Error fetching user tickers:', err);
-    return NextResponse.json({ error: 'Failed to fetch tickers' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to fetch tickers' }, { status: 500 });
   }
 }
 
 /**
  * POST /api/tickers - Add a new ticker to user's watchlist
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
     const { symbol, name, trackingValue, trackingCurrency, notes } = await request.json();
 
     if (!symbol || typeof symbol !== 'string') {
-      return NextResponse.json({ error: 'Symbol is required' }, { status: 400 });
+      return jsonResponse({ error: 'Symbol is required' }, { status: 400 });
     }
 
     const cleanSymbol = symbol.trim().toUpperCase();
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     // Verify ticker exists via quote
     const quote = await getQuote(cleanSymbol);
     if (!quote) {
-      return NextResponse.json({ error: `Could not find ticker symbol "${cleanSymbol}"` }, { status: 404 });
+      return jsonResponse({ error: `Could not find ticker symbol "${cleanSymbol}"` }, { status: 404 });
     }
 
     const repo = getWatchlistRepository();
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     // Check if symbol already in watchlist
     const existingIndex = tickers.findIndex((t) => t.symbol.toUpperCase() === cleanSymbol);
     if (existingIndex !== -1) {
-      return NextResponse.json({ error: `Ticker ${cleanSymbol} is already in your watchlist` }, { status: 409 });
+      return jsonResponse({ error: `Ticker ${cleanSymbol} is already in your watchlist` }, { status: 409 });
     }
 
     const newTicker: UserTicker = {
@@ -136,28 +136,28 @@ export async function POST(request: NextRequest) {
       // The unique (user_id, symbol) index catches concurrent adds that both
       // passed the read above.
       if (err instanceof TickerAlreadyExistsError) {
-        return NextResponse.json({ error: `Ticker ${cleanSymbol} is already in your watchlist` }, { status: 409 });
+        return jsonResponse({ error: `Ticker ${cleanSymbol} is already in your watchlist` }, { status: 409 });
       }
       throw err;
     }
 
-    return NextResponse.json({ ticker: newTicker }, { status: 201 });
+    return jsonResponse({ ticker: newTicker }, { status: 201 });
   } catch (err) {
     console.error('Error adding ticker:', err);
-    return NextResponse.json({ error: 'Failed to add ticker' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to add ticker' }, { status: 500 });
   }
 }
 
 /**
  * PATCH /api/tickers - Update tracking value or notes for a ticker
  */
-export async function PATCH(request: NextRequest) {
+export async function PATCH(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -174,14 +174,14 @@ export async function PATCH(request: NextRequest) {
     } = await request.json();
 
     if (!id || typeof id !== 'string') {
-      return NextResponse.json({ error: 'Ticker ID is required' }, { status: 400 });
+      return jsonResponse({ error: 'Ticker ID is required' }, { status: 400 });
     }
 
     const repo = getWatchlistRepository();
     const ticker = await repo.find(user.id, id);
 
     if (!ticker) {
-      return NextResponse.json({ error: 'Ticker not found' }, { status: 404 });
+      return jsonResponse({ error: 'Ticker not found' }, { status: 404 });
     }
 
     if (trackingValue !== undefined) {
@@ -210,7 +210,7 @@ export async function PATCH(request: NextRequest) {
     const parsedLow = parseAlertThreshold(alertLow);
 
     if (!parsedHigh.valid || !parsedLow.valid) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: 'Alert thresholds must be positive numbers' },
         { status: 400 }
       );
@@ -218,7 +218,7 @@ export async function PATCH(request: NextRequest) {
 
     const parsedCurrency = parseAlertCurrency(alertCurrency);
     if (!parsedCurrency.valid) {
-      return NextResponse.json({ error: 'Unsupported alert currency' }, { status: 400 });
+      return jsonResponse({ error: 'Unsupported alert currency' }, { status: 400 });
     }
 
     const nextHigh = parsedHigh.provided ? parsedHigh.value : ticker.alertHigh ?? null;
@@ -230,7 +230,7 @@ export async function PATCH(request: NextRequest) {
 
     const pairError = validateAlertPair(nextHigh, nextLow);
     if (pairError) {
-      return NextResponse.json({ error: pairError }, { status: 400 });
+      return jsonResponse({ error: pairError }, { status: 400 });
     }
 
     const alertsTouched =
@@ -275,23 +275,23 @@ export async function PATCH(request: NextRequest) {
 
     await repo.update(user.id, ticker);
 
-    return NextResponse.json({ ticker });
+    return jsonResponse({ ticker });
   } catch (err) {
     console.error('Error updating ticker:', err);
-    return NextResponse.json({ error: 'Failed to update ticker' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to update ticker' }, { status: 500 });
   }
 }
 
 /**
  * DELETE /api/tickers - Remove a ticker from watchlist
  */
-export async function DELETE(request: NextRequest) {
+export async function DELETE(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -299,14 +299,14 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: 'Ticker ID is required' }, { status: 400 });
+      return jsonResponse({ error: 'Ticker ID is required' }, { status: 400 });
     }
 
     const repo = getWatchlistRepository();
     const removed = await repo.remove(user.id, id);
 
     if (!removed) {
-      return NextResponse.json({ error: 'Ticker not found' }, { status: 404 });
+      return jsonResponse({ error: 'Ticker not found' }, { status: 404 });
     }
 
     // Re-index orders so the remaining positions stay contiguous.
@@ -317,9 +317,9 @@ export async function DELETE(request: NextRequest) {
     // same ticker were added back later with a different configuration.
     await clearTickerAlertState(user.id, id);
 
-    return NextResponse.json({ success: true });
+    return jsonResponse({ success: true });
   } catch (err) {
     console.error('Error deleting ticker:', err);
-    return NextResponse.json({ error: 'Failed to delete ticker' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to delete ticker' }, { status: 500 });
   }
 }

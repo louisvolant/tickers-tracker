@@ -1,6 +1,5 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { NextRequest } from 'next/server';
 import { setRuntimeEnv } from '../src/lib/env';
 import { GET as googleAuth } from '../src/app/api/auth/google/route';
 import {
@@ -73,7 +72,7 @@ describe('OAuth transaction (CSRF state + PKCE)', () => {
 
     try {
       const response = await googleAuth(
-        new NextRequest('http://localhost:3000/api/auth/google')
+        new Request('http://localhost:3000/api/auth/google')
       );
       assert.equal(response.status, 307);
 

@@ -2,7 +2,6 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NextRequest } from 'next/server';
 import { hashPassword } from '../src/lib/authCrypto';
 import { setRuntimeEnv } from '../src/lib/env';
 import { D1UserRepository } from '../src/lib/users.d1';
@@ -21,8 +20,8 @@ function migratedDatabase() {
   return db;
 }
 
-function loginRequest(email: string, password: string): NextRequest {
-  return new NextRequest('http://localhost:3000/api/auth/login', {
+function loginRequest(email: string, password: string): Request {
+  return new Request('http://localhost:3000/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -33,11 +32,11 @@ function loginRequest(email: string, password: string): NextRequest {
  * Callback request carrying a valid one-time transaction cookie, as a browser
  * would after /api/auth/google set it. Pass overrides to simulate tampering.
  */
-function callbackRequest(txn: OAuthTransaction, state?: string): NextRequest {
+function callbackRequest(txn: OAuthTransaction, state?: string): Request {
   const url = new URL('http://localhost:3000/api/auth/callback/google');
   url.searchParams.set('code', 'test-code');
   url.searchParams.set('state', state ?? txn.state);
-  return new NextRequest(url, {
+  return new Request(url, {
     headers: { cookie: `${OAUTH_TXN_COOKIE}=${txn.cookieValue}` },
   });
 }
@@ -238,7 +237,7 @@ describe('last_login_at storage', () => {
 
     try {
       const response = await googleCallback(
-        new NextRequest(
+        new Request(
           'http://localhost:3000/api/auth/callback/google?code=test-code&state=some-state',
           { headers: { cookie: '' } }
         )

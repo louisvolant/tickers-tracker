@@ -1,4 +1,3 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { passwordMarker } from '@/lib/authCrypto';
 import { createSessionCookie, verifyLoginTicketState } from '@/lib/session';
 import {
@@ -10,8 +9,8 @@ import {
 } from '@/lib/oauth';
 import { UserRecord } from '@/lib/types';
 import { getUserRepository } from '@/lib/users';
-
 import { getEnvVar, getRequestOrigin } from '@/lib/env';
+import { appendCookie, getCookieFromRequest, redirectResponse } from '@/lib/http';
 
 export const runtime = 'nodejs';
 
@@ -21,19 +20,19 @@ export const runtime = 'nodejs';
  * session to another visitor. 303 is also the correct status after an OAuth
  * callback, so browsers follow it with a plain GET.
  */
-function redirectTo(url: string): NextResponse {
-  const response = NextResponse.redirect(url, 303);
-  response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
-  return response;
+function redirectTo(url: string): Response {
+  return redirectResponse(url, 303, {
+    'Cache-Control': 'private, no-store, max-age=0, must-revalidate',
+  });
 }
 
 /**
  * Redirect and consume the one-time OAuth transaction cookie in the same
  * response, so a state/verifier pair can never be replayed.
  */
-function redirectToAndClearTxn(url: string, secure: boolean): NextResponse {
+function redirectToAndClearTxn(url: string, secure: boolean): Response {
   const response = redirectTo(url);
-  response.cookies.set(OAUTH_TXN_COOKIE, '', {
+  appendCookie(response, OAUTH_TXN_COOKIE, '', {
     httpOnly: true,
     sameSite: 'lax',
     secure,
@@ -118,7 +117,7 @@ async function linkGoogleProfile(profile: GoogleProfile): Promise<UserRecord> {
   return user;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   // Deliberately no assertSameOrigin(): this is the provider's cross-site
   // redirect back from Google, not a browser-initiated mutation. The one-time
   // OAuth code and the state binding below authorize the callback.
@@ -147,7 +146,7 @@ export async function GET(request: NextRequest) {
     // issued by /api/auth/google. This rejects login CSRF (an attacker
     // completing their own OAuth login in the victim's browser) and any
     // callback that was not started by this browser.
-    const txn = parseOAuthTransaction(request.cookies.get(OAUTH_TXN_COOKIE)?.value);
+    const txn = parseOAuthTransaction(getCookieFromRequest(request, OAUTH_TXN_COOKIE));
     if (txn && state === txn.state) {
       const resolved = await resolveGoogleCode({ ...exchange, codeVerifier: txn.codeVerifier });
       if (!resolved.ok) {
@@ -169,7 +168,7 @@ export async function GET(request: NextRequest) {
       );
 
       const response = redirectToAndClearTxn(`${origin}?auth_success=true`, secure);
-      response.cookies.set(session.name, session.value, session.options);
+      appendCookie(response, session.name, session.value, session.options);
       return response;
     }
 

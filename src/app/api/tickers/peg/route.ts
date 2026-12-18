@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { jsonResponse } from '@/lib/http';
 import { getPegRatios } from '@/lib/yahooFinance';
 import { assertSameOrigin } from '@/lib/sameOrigin';
 import { parseTickerSymbols } from '@/lib/batchTickers';
@@ -18,7 +18,7 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 8;
 const rateHits = new Map<string, number[]>();
 
-function clientKey(request: NextRequest): string {
+function clientKey(request: Request): string {
   return (
     request.headers.get('cf-connecting-ip') ||
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -56,12 +56,12 @@ function isRateLimited(key: string): boolean {
  * Guest users keep their watchlist in IndexedDB, hence no session check: the
  * route is a read-only enrichment of symbols the caller already has.
  */
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
   if (isRateLimited(clientKey(request))) {
-    return NextResponse.json({ error: 'Too many PEG requests' }, { status: 429 });
+    return jsonResponse({ error: 'Too many PEG requests' }, { status: 429 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -70,11 +70,11 @@ export async function GET(request: NextRequest) {
   );
 
   if (symbols.length === 0) {
-    return NextResponse.json({ error: 'Missing symbols query parameter' }, { status: 400 });
+    return jsonResponse({ error: 'Missing symbols query parameter' }, { status: 400 });
   }
 
   if (symbols.length > PEG_MAX_SYMBOLS) {
-    return NextResponse.json(
+    return jsonResponse(
       { error: `Too many symbols. Maximum: ${PEG_MAX_SYMBOLS}` },
       { status: 400 }
     );
@@ -84,12 +84,12 @@ export async function GET(request: NextRequest) {
     const pegs = await getPegRatios(symbols);
     // The 12h cache lives server-side (KV); the browser must not pin a stale
     // map across mode switches or manual refreshes.
-    return NextResponse.json(
+    return jsonResponse(
       { pegs },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (error) {
     console.error('Error in /api/tickers/peg:', error);
-    return NextResponse.json({ error: 'Failed to fetch PEG ratios' }, { status: 500 });
+    return jsonResponse({ error: 'Failed to fetch PEG ratios' }, { status: 500 });
   }
 }

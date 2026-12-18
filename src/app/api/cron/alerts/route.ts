@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { getEnvVar } from '@/lib/env';
+import { jsonResponse } from '@/lib/http';
 import { verifyCronRequest } from '@/lib/cronAuth';
 import { runAlertScan } from '@/lib/alertScan';
 import { dispatchAlertNotifications } from '@/lib/alertDispatch';
@@ -7,7 +7,7 @@ import { dispatchAlertNotifications } from '@/lib/alertDispatch';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function handle(request: NextRequest) {
+async function handle(request: Request) {
   // Deliberately no assertSameOrigin(): this is a signed machine-to-machine
   // webhook. verifyCronRequest() below authenticates the timestamped HMAC, which
   // is the correct control for a caller that has no browser origin.
@@ -15,7 +15,7 @@ async function handle(request: NextRequest) {
   if (!secret) {
     // Fail closed: an unauthenticated scan endpoint would let anyone burn the
     // Yahoo rate limit and the KV write quota.
-    return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 503 });
+    return jsonResponse({ error: 'CRON_SECRET is not configured' }, { status: 503 });
   }
 
   // Timestamped HMAC over `${timestamp}.${method}.${path}`. A static Bearer
@@ -24,14 +24,14 @@ async function handle(request: NextRequest) {
     secret,
     request.headers,
     request.method,
-    request.nextUrl.pathname
+    new URL(request.url).pathname
   );
 
   if (!verification.ok) {
     // Log the reason but return a generic 401, so the response does not tell an
     // attacker which check failed.
     console.warn(`Rejected cron request: ${verification.reason}`);
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -40,14 +40,14 @@ async function handle(request: NextRequest) {
     const result = await runAlertScan();
 
     if (result.skipped) {
-      return NextResponse.json({ skipped: 'scan-already-running' });
+      return jsonResponse({ skipped: 'scan-already-running' });
     }
 
     const delivery = await dispatchAlertNotifications(result.triggered);
 
     // Counts only: the endpoint is secret-gated, but symbol lists and user ids
     // do not belong in a response or in the logs.
-    return NextResponse.json(
+    return jsonResponse(
       {
         scannedTickers: result.scannedTickers,
         fetchedQuotes: result.fetchedQuotes,
@@ -61,14 +61,14 @@ async function handle(request: NextRequest) {
     );
   } catch (err) {
     console.error('Alert scan failed:', err);
-    return NextResponse.json({ error: 'Alert scan failed' }, { status: 500 });
+    return jsonResponse({ error: 'Alert scan failed' }, { status: 500 });
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   return handle(request);
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   return handle(request);
 }

@@ -2,7 +2,6 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NextRequest } from 'next/server';
 import type { UserTicker } from '../src/lib/types';
 import { POST } from '../src/app/api/admin/migrate-tickers/route';
 import { setRuntimeEnv } from '../src/lib/env';
@@ -56,8 +55,8 @@ function ticker(): UserTicker {
   };
 }
 
-function request(query = ''): NextRequest {
-  return new NextRequest(`http://localhost:3000/api/admin/migrate-tickers${query}`, {
+function request(query = ''): Request {
+  return new Request(`http://localhost:3000/api/admin/migrate-tickers${query}`, {
     method: 'POST',
     headers: { authorization: 'Bearer migration-test-secret' },
   });
@@ -154,7 +153,7 @@ describe('POST /api/admin/migrate-tickers', () => {
 
     try {
       const wrong = await POST(
-        new NextRequest('http://localhost:3000/api/admin/migrate-tickers', {
+        new Request('http://localhost:3000/api/admin/migrate-tickers', {
           method: 'POST',
           headers: { authorization: 'Bearer wrong-secret' },
         })

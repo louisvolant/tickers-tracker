@@ -1,13 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { isValidLoginTicketId, getLoginTicket, redeemLoginTicket } from '@/lib/oauth';
 import { SESSION_COOKIE_NAME, sessionCookieAttributes } from '@/lib/session';
 import { getRequestOrigin } from '@/lib/env';
+import { appendCookie, jsonResponse } from '@/lib/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function noStore(body: object): NextResponse {
-  return NextResponse.json(body, {
+function noStore(body: object): Response {
+  return jsonResponse(body, {
     headers: { 'Cache-Control': 'private, no-store, max-age=0, must-revalidate' },
   });
 }
@@ -24,8 +24,8 @@ function noStore(body: object): NextResponse {
  * The nonce is unguessable (32 random bytes), so possession of it is the
  * authorization; no cookie is required to poll.
  */
-export async function GET(request: NextRequest) {
-  const ticketId = request.nextUrl.searchParams.get('ticket');
+export async function GET(request: Request) {
+  const ticketId = new URL(request.url).searchParams.get('ticket');
   if (!isValidLoginTicketId(ticketId)) {
     return noStore({ status: 'invalid' });
   }
@@ -35,7 +35,8 @@ export async function GET(request: NextRequest) {
     if (completed?.sessionValue && completed.user) {
       const secure = getRequestOrigin(request).startsWith('https://');
       const response = noStore({ status: 'ok', user: completed.user });
-      response.cookies.set(
+      appendCookie(
+        response,
         SESSION_COOKIE_NAME,
         completed.sessionValue,
         sessionCookieAttributes(secure)
