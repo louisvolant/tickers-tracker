@@ -19,22 +19,13 @@ export type AuthBackend = 'kv' | 'd1' | 'dual';
 /**
  * Resolve the D1 binding for the current invocation.
  *
- * Request handlers get it from the OpenNext context; scheduled/queue handlers
- * inject it through setRuntimeEnv(); Node tests can leave it absent, in which
- * case the repository falls back to KV.
+ * Request handlers get it via AsyncLocalStorage (`runWithWorkerEnv`);
+ * scheduled/queue handlers inject it through `setRuntimeEnv()`; Node tests can
+ * leave it absent, in which case the repository falls back to KV.
  */
 export function getD1Binding(): D1DatabaseLike | null {
   const runtime = getRuntimeEnv();
   if (runtime?.DB) return runtime.DB as D1DatabaseLike;
-
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getCloudflareContext } = require('@opennextjs/cloudflare');
-    const ctx = getCloudflareContext?.();
-    if (ctx?.env?.DB) return ctx.env.DB as D1DatabaseLike;
-  } catch {
-    // Fall through to globals
-  }
 
   const g = globalThis as any;
   return (g?.DB || g?.__env__?.DB || g?.env?.DB || null) as D1DatabaseLike | null;

@@ -37,24 +37,12 @@ function getRuntimeEnvValue(name: string): string | undefined {
 /**
  * Universal environment variable resolver supporting:
  * 1. Request-scoped AsyncLocalStorage / scheduled handler Worker bindings
- * 2. OpenNext Cloudflare context fallback (legacy bridge during transition)
- * 3. Node.js process.env
- * 4. Cloudflare Workers globalThis bindings
+ * 2. Node.js process.env
+ * 3. Cloudflare Workers globalThis bindings
  */
 export function getEnvVar(name: string): string | undefined {
   const injected = getRuntimeEnvValue(name);
   if (injected) return injected;
-
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getCloudflareContext } = require('@opennextjs/cloudflare');
-    const ctx = getCloudflareContext?.();
-    if (ctx?.env && typeof ctx.env[name] === 'string' && ctx.env[name]) {
-      return ctx.env[name];
-    }
-  } catch {
-    // Non-OpenNext runtime: fall through to process.env / globalThis
-  }
 
   if (process.env[name]) {
     return process.env[name];

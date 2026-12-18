@@ -10,13 +10,13 @@
 /test-results/
 /playwright-report/
 
-# next.js
-/.next/
-/out/
-
-# production
+# astro & vite build output
+/.astro/
+/dist/
 /build
-/.open-next/
+
+# cloudflare
+/.cloudflare/
 /.wrangler/
 
 # misc
@@ -31,15 +31,13 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
+.dev.vars
+.dev.vars.*
 .kv-local.json
 backups/
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # Cloudflare WAF deploy script: pre-apply acceptance snapshots
 /.cf-waf/

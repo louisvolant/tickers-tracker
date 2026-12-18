@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { POST } from '../src/app/api/auth/register/route';
+import { POST } from '../src/server/routes/auth/register';
 import { getUserRepository } from '../src/lib/users';
 
 // The route resolves the KV adapter when no D1 binding is present, which is the

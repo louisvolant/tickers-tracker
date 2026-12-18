@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { setRuntimeEnv } from '../src/lib/env';
-import { GET as googleAuth } from '../src/app/api/auth/google/route';
+import { GET as googleAuth } from '../src/server/routes/auth/google';
 import {
   createOAuthTransaction,
   parseOAuthTransaction,

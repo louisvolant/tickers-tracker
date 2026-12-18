@@ -1,0 +1,81 @@
+---
+import '../styles/globals.css';
+import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { getServerSiteUrl } from '@/lib/seo';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  noindex?: boolean;
+}
+
+const siteUrl = getServerSiteUrl();
+const {
+  title = 'Ticker-Tracker — Real-Time Stock & Valuation Tracker',
+  description = 'Track stocks, ETFs, and indices with real-time valuation multiples (P/E & Forward P/E), tracking price variance, interactive stats, and instant offline mobile access via PWA.',
+  canonicalPath = '/',
+  noindex = false,
+} = Astro.props;
+
+const canonicalUrl = canonicalPath === '/' ? siteUrl : `${siteUrl}${canonicalPath}`;
+---
+
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#090d16" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta
+      name="keywords"
+      content="stock tracker, portfolio tracking, yahoo finance, trailing PE, forward PE, financial valuation, PWA finance, stock comparison, ETF tracker"
+    />
+    <meta name="author" content="Ticker-Tracker Team" />
+    <meta name="creator" content="Ticker-Tracker" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+
+    <!-- Apple Web App -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="TickerTracker" />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content="Ticker-Tracker" />
+    <meta property="og:title" content="Ticker-Tracker — Real-Time Stock & Valuation Multiples" />
+    <meta
+      property="og:description"
+      content="Monitor your stock watchlist with instantaneous local caching, Forward P/E multiples, and tracking diff percentage."
+    />
+    <meta property="og:image" content={`${siteUrl}/icons/icon-512.png`} />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Ticker-Tracker Logo" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Ticker-Tracker — Stock & Valuation Tracker" />
+    <meta
+      name="twitter:description"
+      content="Instant stock quotes, Trailing & Forward P/E, and target price diff tracking."
+    />
+    <meta name="twitter:image" content={`${siteUrl}/icons/icon-512.png`} />
+  </head>
+  <body class="min-h-screen bg-[#090d16] text-slate-100 antialiased selection:bg-emerald-500 selection:text-slate-900">
+    <ServiceWorkerRegister client:load />
+    <slot />
+  </body>
+</html>

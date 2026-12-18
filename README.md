@@ -1,6 +1,6 @@
 # Ticker-Tracker 📈
 
-A modern, lightning-fast stock and valuation multiples tracker built with Next.js (App Router), Tailwind CSS, Lucide icons, Yahoo Finance integration, IndexedDB local caching, PWA capabilities, and Cloudflare Workers KV support.
+A modern, lightning-fast stock and valuation multiples tracker built with Astro 7, Vite 8, React 19, Tailwind CSS v4, Lucide icons, Yahoo Finance integration, IndexedDB local caching, PWA capabilities, and native Cloudflare Workers (`@astrojs/cloudflare`, D1 & KV).
 
 ## Key Features
 
@@ -111,20 +111,19 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+Open [http://localhost:4321](http://localhost:4321) to view the application running inside local `workerd` via Vite 8 + `@cloudflare/vite-plugin`.
 
 ### 3. Build & Deploy
 
-For local production Next.js build:
+For local build & preview inside `workerd`:
 ```bash
-npm run build:next
-npm start
+npm run build    # holiday-table check, then astro build (Vite 8 + @astrojs/cloudflare)
+npm run preview  # preview the built Worker bundle locally
 ```
 
-For Cloudflare Workers build and deployment:
+For Cloudflare Workers deployment:
 ```bash
-npm run build    # holiday-table check, then OpenNext build
-npm run deploy   # runs the build itself, then wrangler deploy
+npm run deploy   # runs npm run build, then cf deploy --prebuilt
 ```
 
 ---
@@ -171,39 +170,22 @@ TICKER_BACKEND="dual"
 MIGRATION_SECRET=""
 ```
 
-### Cloudflare Workers KV & Wrangler Setup
+### Cloudflare Workers & `cloudflare.config.ts` Setup
 
-The application is configured in `wrangler.toml` with:
-- `keep_vars = true` (to preserve dashboard environment variables upon CLI deployment)
-- KV namespace bindings `KV` and `ticker_tracker_kv` pointing to ID `d6b4aa8e710d442d97e6c52b1027f92c`:
+The application is configured in [cloudflare.config.ts](cloudflare.config.ts) with:
+- Compatibility date `2026-11-01` and `compatibilityFlags: ['nodejs_compat']`
+- Custom Worker entrypoint [src/worker.ts](src/worker.ts), combining Astro's `@astrojs/cloudflare/handler` `fetch` handler with the `scheduled` (`*/5 * * * *`) cron trigger
+- KV namespace bindings `KV` and `ticker_tracker_kv` pointing to ID `d6b4aa8e710d442d97e6c52b1027f92c`
+- D1 database binding `DB` (`tickertracker-d1`, ID `4ff69e7d-4a6f-4c5c-ad2e-5bc97f788a66`)
+- `AUTH_BACKEND = "d1"` and `TICKER_BACKEND = "d1"`
 
-```toml
-name = "ticker-tracker"
-main = "custom-worker.ts"
-compatibility_date = "2025-04-01"
-compatibility_flags = ["nodejs_compat"]
-keep_vars = true
+For **Cloudflare Workers Builds** (Git-connected CI/CD in the Cloudflare Dashboard):
+- **Build command**: `npm run build`
+- **Deploy command**: `npx cf deploy --prebuilt` (or `npx cf deploy --prebuilt --force` to overwrite traffic splits non-interactively)
 
-[assets]
-directory = ".open-next/assets"
-binding = "ASSETS"
+All runtime secrets (`SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `MIGRATION_SECRET`) should be stored as Cloudflare Worker **Secrets** (preserved across deploys) rather than plain dashboard variables.
 
-[[kv_namespaces]]
-binding = "KV"
-id = "d6b4aa8e710d442d97e6c52b1027f92c"
-
-[[kv_namespaces]]
-binding = "ticker_tracker_kv"
-id = "d6b4aa8e710d442d97e6c52b1027f92c"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "tickertracker-d1"
-database_id = "4ff69e7d-4a6f-4c5c-ad2e-5bc97f788a66"
-```
-
-`main` points at `custom-worker.ts` so the scheduled alert scan can run
-in-process (see [Scheduled scan](#scheduled-scan)).
+`src/worker.ts` delegates HTTP requests through `runWithWorkerEnv(env, ...)` (backed by `AsyncLocalStorage`) and executes the scheduled alert scan in-process (see [Scheduled scan](#scheduled-scan)).
 
 ### Cloudflare WAF scanner-noise block
 
@@ -627,8 +609,8 @@ Removing `date-holidays` also removes `moment`, `moment-timezone`, `astronomia` 
 Node cannot reproduce the race, so validate against `workerd` after touching the Yahoo client:
 
 ```bash
-npm run build                      # opennextjs-cloudflare build
-npx wrangler dev --port 8788       # local workerd runtime
+npm run build                      # Astro + Vite 8 + @cloudflare/vite-plugin build
+npm run preview -- --port 8788     # local workerd runtime
 
 # Fire concurrent requests; all must answer 200. Before the fix, 2 of 3
 # returned 500 and the log showed the cross-request promise warning.
@@ -661,14 +643,13 @@ done; wait
 The ticker page renders per-user data: the **reference target (cost basis)**, the **personal notes** and a watchlist-derived quote. None of it may be retained by an intermediary. Four layers are pinned down:
 
 1. **Resolution is client-side.** `TickerDetailsPage` re-reads its watchlist entry from `/api/tickers` (authenticated) or IndexedDB (guest) in the browser. The server-rendered shell therefore contains **no** personalized values, so even a hypothetically cached shell would stay user-agnostic.
-2. **The route is forced dynamic.** `export const dynamic = 'force-dynamic'` and `export const revalidate = 0` prevent a future `generateStaticParams` or ISR window from turning the page into a shared artifact.
-3. **Explicit response headers.** `next.config.mjs` sets `Cache-Control: private, no-store, max-age=0, must-revalidate` for `/ticker/:path*`. `private` additionally forbids shared/CDN caches. A `Vary: Cookie` header is deliberately *not* set: Next.js manages `Vary` itself and overwrites it, so it would be misleading.
+2. **Server-rendered per request.** `src/pages/ticker/[symbol].astro` renders dynamically on the Worker (`output: 'server'`) and never opts into static prerendering.
+3. **Explicit response headers.** Both [src/middleware.ts](src/middleware.ts) (`applyRouteSecurityHeaders`) and `src/pages/ticker/[symbol].astro` set `Cache-Control: private, no-store, max-age=0, must-revalidate` for `/ticker/*`. `private` additionally forbids shared/CDN caches.
 4. **Service Worker network-only.** `public/sw.js` treats `/ticker/` and `/api/` as *personalized routes*: they are never read from **nor written to** Cache Storage. Previously every navigation was cached, which persisted the page on disk. `CACHE_NAME` was bumped to `v2` so existing installs purge those entries on activation, then to `v3` when the Web Push handlers were added.
 
 Offline note: because `/ticker/` is deliberately not cached, opening it with no network shows the browser's offline state rather than a stale page. That is intentional — a cached page could replay another user's reference target on a shared device.
 
-Guarded by `tests/tickerCachePolicy.test.ts` (config-level header assertions) and `e2e/ticker-cache-privacy.spec.ts` (runtime headers, absence of personalized markers in the SSR HTML, and a Cache Storage inspection proving nothing under `/ticker/` or `/api/tickers` is ever persisted).
-Guarded by `tests/tickerCachePolicy.test.ts` (config-level header assertions) and `e2e/ticker-cache-privacy.spec.ts` (runtime headers, absence of personalized markers in the SSR HTML, and a Cache Storage inspection proving nothing under `/ticker/` or `/api/tickers` is ever persisted).
+Guarded by `tests/tickerCachePolicy.test.ts` (`applyRouteSecurityHeaders` and `public/_headers` assertions) and `e2e/ticker-cache-privacy.spec.ts` (runtime headers, absence of personalized markers in the SSR HTML, and a Cache Storage inspection proving nothing under `/ticker/` or `/api/tickers` is ever persisted).
 
 ### Watchlist Management
 - `GET /api/tickers`: Retrieve authenticated user's tickers enriched with quotes.

@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { UserTicker } from '../src/lib/types';
-import { POST } from '../src/app/api/admin/migrate-tickers/route';
+import { POST } from '../src/server/routes/admin/migrate-tickers';
 import { setRuntimeEnv } from '../src/lib/env';
 import { D1WatchlistRepository } from '../src/lib/tickerStore';
 import { createSqliteDatabase, SqliteD1 } from './helpers/sqliteD1';

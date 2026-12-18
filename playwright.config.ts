@@ -20,7 +20,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx wrangler d1 migrations apply tickertracker-d1 --local && npx next dev --hostname 127.0.0.1 --port ${PORT}`,
+    command: `CI=1 npx cf d1 migrations apply 4ff69e7d-4a6f-4c5c-ad2e-5bc97f788a66 --local && npx astro dev --ignore-lock --host 127.0.0.1 --port ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
@@ -31,7 +31,7 @@ export default defineConfig({
       SESSION_SECRET: 'test-session-secret-key-32b-long-abc',
       NEXT_PUBLIC_APP_URL: baseURL,
       // Exercise the real D1 path in e2e; the local database is migrated by the
-      // command above and lives in .wrangler/state.
+      // command above and lives in .cloudflare/state.
       AUTH_BACKEND: 'd1',
       MIGRATION_SECRET: 'test-migration-secret',
       // The suite registers accounts with @example.com, which the public

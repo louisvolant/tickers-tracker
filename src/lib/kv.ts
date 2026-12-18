@@ -43,24 +43,12 @@ function persistLocalStore() {
  * Resolves the Cloudflare KV binding if running in Cloudflare Workers.
  */
 function getCloudflareKV(): any {
-  // Bindings injected by a scheduled/queue handler take precedence: those
-  // invocations have no request context for getCloudflareContext().
+  // Bindings injected by AsyncLocalStorage (per-request) or a scheduled/queue
+  // handler take precedence over process/global fallbacks.
   const runtime = getRuntimeEnv();
   if (runtime) {
     const injected = runtime.KV || runtime.ticker_tracker_kv || runtime.TICKER_TRACKER_KV;
     if (injected) return injected;
-  }
-
-  try {
-    // Check OpenNext context
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getCloudflareContext } = require('@opennextjs/cloudflare');
-    const ctx = getCloudflareContext?.();
-    if (ctx?.env?.KV || ctx?.env?.ticker_tracker_kv || ctx?.env?.TICKER_TRACKER_KV) {
-      return ctx.env.KV || ctx.env.ticker_tracker_kv || ctx.env.TICKER_TRACKER_KV;
-    }
-  } catch {
-    // Non-OpenNext / local fallback
   }
 
   const g = globalThis as any;

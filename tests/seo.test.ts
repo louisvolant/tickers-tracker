@@ -1,9 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import nextConfig from '../next.config.mjs';
-import robots from '../src/app/robots';
+import { getRobotsConfig, renderRobotsTxt } from '../src/lib/seo';
 import { getSiteUrl } from '../src/lib/site';
 import { getCanonicalRedirectUrl } from '../src/lib/canonicalRequest';
+import { applyRouteSecurityHeaders } from '../src/lib/securityHeaders';
 
 describe('Canonical origin redirect', () => {
   test('upgrades an http request on the www host', () => {
@@ -35,30 +35,28 @@ describe('Canonical origin redirect', () => {
 
 describe('robots.txt', () => {
   test('allows the public pages and blocks the API', () => {
-    const rules = robots().rules as {
-      allow: string[];
-      disallow: string[];
-    };
-    assert.deepEqual(rules.allow, ['/', '/ticker/', '/privacy', '/terms']);
-    assert.deepEqual(rules.disallow, ['/api/']);
+    const config = getRobotsConfig();
+    assert.deepEqual(config.rules.allow, ['/', '/ticker/', '/privacy', '/terms']);
+    assert.deepEqual(config.rules.disallow, ['/api/']);
+
+    const rendered = renderRobotsTxt();
+    assert.ok(rendered.includes('Allow: /ticker/'));
+    assert.ok(rendered.includes('Disallow: /api/'));
   });
 
   test('references the sitemap on the canonical origin', () => {
-    assert.equal(robots().sitemap, `${getSiteUrl()}/sitemap.xml`);
+    assert.equal(getRobotsConfig().sitemap, `${getSiteUrl()}/sitemap.xml`);
   });
 });
 
 describe('Machine-only routes', () => {
-  test('API responses carry an explicit noindex directive', async () => {
-    const rules: any[] = await nextConfig.headers!();
-    const api = rules.find((rule: any) => rule.source === '/api/:path*');
-    assert.ok(api, 'next.config.mjs must declare headers for /api/:path*');
+  test('API responses carry an explicit noindex directive', () => {
+    const headers = new Headers();
+    applyRouteSecurityHeaders('/api/rates', headers);
 
-    const noindex = api.headers.find(
-      (header: any) => header.key.toLowerCase() === 'x-robots-tag'
-    );
+    const noindex = headers.get('x-robots-tag') || '';
     assert.ok(noindex, 'API routes must send X-Robots-Tag');
-    assert.ok(noindex.value.includes('noindex'));
-    assert.ok(noindex.value.includes('nofollow'));
+    assert.ok(noindex.includes('noindex'));
+    assert.ok(noindex.includes('nofollow'));
   });
 });

@@ -4,11 +4,14 @@
 // the same statement shape so the D1 repository code is exercised against real
 // SQL and constraints instead of a hand-written mock.
 
+import { createRequire } from 'node:module';
 import type {
   D1DatabaseLike,
   D1ResultLike,
   D1StatementLike,
 } from '../../src/lib/users.d1';
+
+const require = createRequire(import.meta.url);
 
 interface SqliteStatement {
   run(...params: unknown[]): { changes: number };

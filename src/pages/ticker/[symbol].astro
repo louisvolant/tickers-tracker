@@ -1,0 +1,17 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { TickerDetailsApp } from '@/components/TickerDetailsApp';
+
+const rawSymbol = Astro.params.symbol ?? '';
+const clean = decodeURIComponent(rawSymbol).toUpperCase();
+
+Astro.response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+
+const title = `${clean} — Price History, P/E & Analyst Forecasts | Ticker-Tracker`;
+const description = `Detailed view for ${clean}: live price, trailing and forward P/E multiples, 52-week range, price history chart and sell-side earnings consensus.`;
+const canonicalPath = `/ticker/${encodeURIComponent(clean)}`;
+---
+
+<BaseLayout title={title} description={description} canonicalPath={canonicalPath}>
+  <TickerDetailsApp symbol={clean} client:load />
+</BaseLayout>

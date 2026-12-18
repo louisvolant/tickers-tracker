@@ -5,8 +5,8 @@ import path from 'node:path';
 import { hashPassword } from '../src/lib/authCrypto';
 import { setRuntimeEnv } from '../src/lib/env';
 import { D1UserRepository } from '../src/lib/users.d1';
-import { POST as login } from '../src/app/api/auth/login/route';
-import { GET as googleCallback } from '../src/app/api/auth/callback/google/route';
+import { POST as login } from '../src/server/routes/auth/login';
+import { GET as googleCallback } from '../src/server/routes/auth/callback/google';
 import { createOAuthTransaction, OAUTH_TXN_COOKIE, OAuthTransaction } from '../src/lib/oauth';
 import { createSqliteDatabase, SqliteD1 } from './helpers/sqliteD1';
 
