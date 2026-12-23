@@ -15,7 +15,9 @@ const PEG_MAX_SYMBOLS = 50;
  * isolates do not share module state), but the 12h KV cache does the rest.
  */
 const RATE_WINDOW_MS = 60_000;
-const RATE_LIMIT = 8;
+// Allows a 50-symbol watchlist to be loaded in small chunks (e.g. 8 per request)
+// to stay under Cloudflare Workers' per-invocation subrequest limit.
+const RATE_LIMIT = 24;
 const rateHits = new Map<string, number[]>();
 
 function clientKey(request: Request): string {

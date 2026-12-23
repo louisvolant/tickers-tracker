@@ -252,22 +252,39 @@ export function Dashboard() {
   useEffect(() => {
     if (metricMode !== 'peg' || !pegSymbolsKey) return;
 
+    const symbols = pegSymbolsKey.split(',').filter(Boolean);
+    const chunkSize = 8;
+    const chunks: string[][] = [];
+    for (let i = 0; i < symbols.length; i += chunkSize) {
+      chunks.push(symbols.slice(i, i + chunkSize));
+    }
+
     const controller = new AbortController();
     setPegLoading(true);
-    fetch(`/api/tickers/peg?symbols=${encodeURIComponent(pegSymbolsKey)}`, {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`PEG request failed: ${res.status}`))))
-      .then((data) => {
-        if (!controller.signal.aborted) setPegRatios(data.pegs || {});
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError') console.debug('PEG refresh skipped:', err);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setPegLoading(false);
-      });
+
+    // Fetch in small chunks so each Worker invocation stays well under
+    // Cloudflare's per-request subrequest limit on cold KV caches.
+    Promise.allSettled(
+      chunks.map((chunk) =>
+        fetch(`/api/tickers/peg?symbols=${encodeURIComponent(chunk.join(','))}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+          .then((res) =>
+            res.ok ? res.json() : Promise.reject(new Error(`PEG request failed: ${res.status}`))
+          )
+          .then((data) => {
+            if (!controller.signal.aborted && data?.pegs) {
+              setPegRatios((prev) => ({ ...prev, ...data.pegs }));
+            }
+          })
+          .catch((err) => {
+            if (err?.name !== 'AbortError') console.debug('PEG refresh skipped:', err);
+          })
+      )
+    ).finally(() => {
+      if (!controller.signal.aborted) setPegLoading(false);
+    });
 
     return () => {
       controller.abort();

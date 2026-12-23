@@ -810,16 +810,24 @@ async function fetchPegForSymbol(
   // only a fallback for symbols with no consensus growth; computePeg() refuses
   // to use it when growth is explicitly non-positive.
 
-  // The ticker page already stores a freshly normalized forward P/E; reuse it
-  // rather than normalizing the summary one a second time.
-  const quote = await kvGet<TickerQuote>(`quote:${symbol}`);
+  // Reuse the freshly normalized forward P/E from KV only when quoteSummary
+  // did not already provide one, avoiding an unnecessary KV subrequest.
+  const statsForwardPE =
+    typeof stats?.forwardPE === 'number' && Number.isFinite(stats.forwardPE) && stats.forwardPE > 0
+      ? stats.forwardPE
+      : null;
   const forwardPE =
-    (typeof stats?.forwardPE === 'number' ? stats.forwardPE : null) ?? quote?.forwardPE ?? null;
+    statsForwardPE ?? (await kvGet<TickerQuote>(`quote:${symbol}`))?.forwardPE ?? null;
 
   const peg = computePeg(forwardPE, growthPercent, stats?.pegRatio ?? null);
-  await kvPut(cacheKey, { value: peg, fetchedAt: Date.now() } satisfies PegCacheEntry, {
-    expirationTtl: PEG_CACHE_TTL_SEC,
-  });
+  // Cache `null` only when forward P/E was available (e.g. ETF or non-positive
+  // growth). Skipping the write otherwise prevents a cold quote cache from
+  // pinning a symbol to `—` for 12 hours.
+  if (peg !== null || forwardPE !== null) {
+    await kvPut(cacheKey, { value: peg, fetchedAt: Date.now() } satisfies PegCacheEntry, {
+      expirationTtl: PEG_CACHE_TTL_SEC,
+    });
+  }
   return peg;
 }
 
