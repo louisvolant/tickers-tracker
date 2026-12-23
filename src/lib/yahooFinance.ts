@@ -390,19 +390,47 @@ export async function getBatchQuotes(symbols: string[]): Promise<Record<string, 
   // crumb fetch instead of triggering one per symbol.
   const yf = createYahooFinanceClient();
 
-  // Fetch missing concurrently
-  const fetchPromises = toFetch.map(async (sym) => {
+  // Batch-fetch uncached symbols in chunks of 50 first (1 HTTP request per chunk
+  // instead of 1 per symbol) to stay under Cloudflare Workers' subrequest limit
+  // and Yahoo rate limits, then fall back per symbol for any missing rows.
+  for (let i = 0; i < toFetch.length; i += QUOTE_BATCH_SIZE) {
+    const chunk = toFetch.slice(i, i + QUOTE_BATCH_SIZE);
+    const missingFromBatch: string[] = [];
     try {
-      const quote = await fetchQuoteWithClient(yf, sym);
-      if (quote) {
-        results[sym] = quote;
+      const rawBatch = await yf.quote(chunk);
+      const rows = Array.isArray(rawBatch) ? rawBatch : rawBatch ? [rawBatch] : [];
+      const seen = new Set<string>();
+      for (const raw of rows) {
+        if (!raw || !raw.symbol) continue;
+        const quote = normalizeQuote(raw);
+        await applyChartExtendedFallback(yf, quote);
+        await kvPut(`quote:${quote.symbol}`, quote, { expirationTtl: QUOTE_CACHE_TTL_SEC * 4 });
+        results[quote.symbol] = quote;
+        seen.add(quote.symbol);
       }
-    } catch (err) {
-      console.error(`Batch fetch error for ${sym}:`, err);
+      for (const sym of chunk) {
+        if (!seen.has(sym)) missingFromBatch.push(sym);
+      }
+    } catch (err: any) {
+      console.warn(`Batched yf.quote warning (${chunk.length} symbols):`, err?.message || err);
+      missingFromBatch.push(...chunk);
     }
-  });
 
-  await Promise.allSettled(fetchPromises);
+    if (missingFromBatch.length > 0) {
+      await Promise.allSettled(
+        missingFromBatch.map(async (sym) => {
+          try {
+            const quote = await fetchQuoteWithClient(yf, sym);
+            if (quote) {
+              results[sym] = quote;
+            }
+          } catch (err) {
+            console.error(`Batch fetch error for ${sym}:`, err);
+          }
+        })
+      );
+    }
+  }
   return results;
 }
 
